@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Pin Printer Manual</title>
+<style>
+/* A picture book: one step per block, a big number, a short sentence and a photo of the screen. */
+:root {
+  --bg: #f3f5f4;
+  --paper: #ffffff;
+  --ink: #16191a;
+  --muted: #5b6461;
+  --line: #d7ddda;
+  --accent: #e8204a;
+  --accent-soft: #fde5ea;
+  --tip: #e7f6ef;
+  --tip-ink: #0d5c3d;
+  --warn: #fff4dc;
+  --warn-ink: #7a4b00;
+  --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101413; --paper: #181d1b; --ink: #eef2f0; --muted: #a1aaa6; --line: #2c3431;
+    --accent: #ff4d6d; --accent-soft: #3b1621; --tip: #0f2c21; --tip-ink: #8fe0bb; --warn: #33270d; --warn-ink: #f6cf7a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 19px/1.6 var(--font); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+header.top { background: var(--paper); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; gap: 14px; padding-block: 18px; flex-wrap: wrap; }
+.logo { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font: 800 15px/1 var(--mono); flex: none; }
+header.top h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+header.top p { margin: 0; color: var(--muted); font-size: 16px; }
+main { padding-block: 28px 60px; display: grid; gap: 28px; }
+h2 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+h3 { font-size: 23px; line-height: 1.25; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+code, kbd { font-family: var(--mono); font-size: .9em; background: var(--accent-soft); padding: 1px 7px; border-radius: 6px; }
+kbd { border: 1px solid var(--line); background: var(--paper); }
+b { font-weight: 700; }
+
+.toc { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; display: grid; gap: 12px; }
+.toc ol { margin: 0; padding-left: 26px; columns: 2; column-gap: 40px; }
+.toc li { break-inside: avoid; padding: 3px 0; }
+
+.part { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; padding: 28px; display: grid; gap: 24px; scroll-margin-top: 16px; }
+.part-head { display: grid; gap: 6px; }
+.part-head .tag { font: 700 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.part-head p { color: var(--muted); }
+
+.step { display: grid; grid-template-columns: 60px 1fr; gap: 18px; align-items: start; }
+.num { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font: 800 24px/1 var(--font); }
+.step-body { display: grid; gap: 10px; min-width: 0; }
+.step-body ul { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+figure { margin: 4px 0 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 10px 26px -18px rgba(0, 0, 0, .5); }
+figcaption { font-size: 15px; color: var(--muted); margin-top: 6px; }
+
+.tip, .warn { border-radius: 14px; padding: 14px 18px; display: grid; gap: 4px; }
+.tip { background: var(--tip); color: var(--tip-ink); }
+.warn { background: var(--warn); color: var(--warn-ink); }
+.tip > b:first-child, .warn > b:first-child { display: block; }
+
+.check { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 24px; }
+.check li { display: grid; grid-template-columns: 30px 1fr; gap: 8px; }
+.check li::before { content: "☐"; font-size: 24px; line-height: 1.1; color: var(--accent); }
+
+table { width: 100%; border-collapse: collapse; font-size: 17px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+
+footer { color: var(--muted); font-size: 15px; text-align: center; padding-bottom: 40px; }
+.back { font-size: 15px; justify-self: end; }
+
+@media (max-width: 700px) {
+  body { font-size: 18px; }
+  .toc ol { columns: 1; }
+  .check { grid-template-columns: 1fr; }
+  .step { grid-template-columns: 1fr; gap: 10px; }
+  .part { padding: 20px; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .part, .toc { break-inside: avoid-page; box-shadow: none; }
+  .back { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="wrap">
+    <span class="logo">LP</span>
+    <div>
+      <h1>Live Pin Printer: the easy manual</h1>
+      <p>Follow the steps in order. Each step has a picture. The red ring shows where to click.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="Contents">
+    <h2>What's inside</h2>
+    <ol>
+      <li><a href="#before">Before you start</a></li>
+      <li><a href="#install">Install the app</a></li>
+      <li><a href="#setup">The setup guide</a></li>
+      <li><a href="#sell">Sell on your live</a></li>
+      <li><a href="#pf">Payment first (PF) and COD</a></li>
+      <li><a href="#jj">JJ list (joy reservers)</a></li>
+      <li><a href="#printer">Printers</a></li>
+      <li><a href="#sheet">Google Sheet (optional)</a></li>
+      <li><a href="#invoice">Invoice for a buyer</a></li>
+      <li><a href="#bales">Bales: profit per bale</a></li>
+      <li><a href="#problems">Problems and fixes</a></li>
+      <li><a href="#help">Help and feedback</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section class="part" id="before">
+    <div class="part-head"><span class="tag">Part 1</span><h2>Before you start</h2><p>Get these ready. Tick them off.</p></div>
+    <ul class="check">
+      <li>A Windows 10 or 11 laptop</li>
+      <li>Internet (Wi-Fi is fine)</li>
+      <li>Your label printer and a roll of labels (50 × 30 mm or 40 × 20 mm)</li>
+      <li>The installer file: <code>LivePinPrinter-Setup.exe</code></li>
+      <li>Your license key (a long code that starts with <code>LP1.</code>)</li>
+      <li>Your TikTok username, like <code>@yourshop</code></li>
+    </ul>
+    <div class="tip"><b>Good to know</b><span>You can try everything first in <b>Demo</b> mode. Nothing prints and no license is needed.</span></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="part" id="install">
+    <div class="part-head"><span class="tag">Part 2</span><h2>Install the app</h2><p>You do this only once.</p></div>
+    <div class="step"><span class="num">1</span><div class="step-body">
+      <h3>Open the installer</h3>
+      <p>Double-click <code>LivePinPrinter-Setup.exe</code>.</p>
+      <div class="warn"><b>Blue window says "Windows protected your PC"?</b><span>That is normal for small apps. Click <b>More info</b>, then <b>Run anyway</b>.</span></div>
+    </div></div>
+    <div class="step"><span class="num">2</span><div class="step-body">
+      <h3>Click Install, then Finish</h3>
+      <p>No password is needed. It takes about one minute.</p>
+    </div></div>
+    <div class="step"><span class="num">3</span><div class="step-body">
+      <h3>Open the app</h3>
+      <p>Double-click the <b>Live Pin Printer</b> icon on your desktop.</p>
+      <p>Two windows open:</p>
+      <ul>
+        <li>A <b>black window</b>. This is the engine. <b>Keep it open</b> while you sell. If you close it, the app stops.</li>
+        <li>The <b>app window</b>. This is where you work.</li>
+      </ul>
+    </div></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="part" id="setup">
+    <div class="part-head"><span class="tag">Part 3</span><h2>The setup guide</h2><p>The first time you open the app, a setup guide appears. Fill it in from top to bottom.</p></div>
+    <div class="step"><span class="num">4</span><div class="step-body">
+      <h3>This is the setup guide</h3>
+      <p>It has a few small parts. Scroll down inside it.</p>
+      <figure><img src="manual/01-setup-guide.jpg" alt="The setup guide window" loading="lazy"><figcaption>The setup guide opens by itself the first time.</figcaption></figure>
+    </div></div>
+    <div class="step"><span class="num">5</span><div class="step-body">
+      <h3>Paste your license key</h3>
+      <p>Copy the key you got after buying. Paste it in the box. Click <b>Activate</b>.</p>
+      <p>You see <b>✓ Licensed to</b> and your shop name. Done!</p>
+      <figure><img src="manual/02-license.jpg" alt="License key box with the Activate button" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">6</span><div class="step-body">
+      <h3>Type your TikTok username and Euler key</h3>
+      <p>Type the TikTok account that goes live, like <code>@yourshop</code>.</p>
+      <p>Then get your free <b>Euler Stream key</b>. It lets the app read your live comments:</p>
+      <ul>
+        <li>Go to <b>eulerstream.com</b> and click <b>Sign up</b>.</li>
+        <li>Open <b>API Keys</b>. Click <b>Create key</b>.</li>
+        <li>Copy the key. Paste it in the <b>Euler Stream API key</b> box.</li>
+      </ul>
+      <figure><img src="manual/03-tiktok.jpg" alt="TikTok username and Euler Stream key boxes" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">7</span><div class="step-body">
+      <h3>Make your label</h3>
+      <p>Type your <b>shop name</b>. It is printed at the top of every label.</p>
+      <p>Pick the <b>label size</b> of your roll: 50 × 30 mm or 40 × 20 mm.</p>
+      <figure><img src="manual/04-label.jpg" alt="Shop name and label size" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">8</span><div class="step-body">
+      <h3>Pick your printer</h3>
+      <ul>
+        <li><b>Niimbot:</b> turn it on. Click <b>Pair Niimbot</b>. Pick it from the list.</li>
+        <li><b>Another brand:</b> click <b>Other printer (Windows)</b>. See <a href="#printer">Part 7</a>.</li>
+        <li><b>No printer yet:</b> click <b>Use Demo</b> to practise.</li>
+      </ul>
+      <figure><img src="manual/05-printer.jpg" alt="Printer choices in the setup guide" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">9</span><div class="step-body">
+      <h3>Click Finish setup</h3>
+      <p>That's it! You can change anything later in <b>Settings</b> (the gear icon at the top right).</p>
+      <figure><img src="manual/06-finish.jpg" alt="Finish setup button" loading="lazy"></figure>
+    </div></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="part" id="sell">
+    <div class="part-head"><span class="tag">Part 4</span><h2>Sell on your live</h2><p>Do this every time you go live.</p></div>
+    <div class="tip"><b>Simple view</b><span>The app starts in <b>Simple view</b>: only your live, the buyer and the comments. Click <b>Full view</b> at the top to see every tool (Test PIN, shipping labels). The <b>LIVE PIN DASHBOARD</b> shows in both views. Click <b>Simple view</b> to go back.</span></div>
+    <div class="step"><span class="num">10</span><div class="step-body">
+      <h3>Go live, then connect</h3>
+      <p>First start your live in the <b>TikTok app</b> on your phone.</p>
+      <p>Then click the red <b>Live Disconnected</b> button at the top. It turns green: <b>Live Connected</b>.</p>
+      <figure><img src="manual/07-main-screen.jpg" alt="The main screen with the live button" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">11</span><div class="step-body">
+      <h3>Watch the comments</h3>
+      <p>Comments from your live appear on the right. Buyers who type <b>mine</b> get a <b>MINE</b> badge and their price.</p>
+      <p>Click <b>PIN</b> next to the buyer who wants the item.</p>
+      <figure><img src="manual/08-comments-pin.jpg" alt="Live comments with the PIN button" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">12</span><div class="step-body">
+      <h3>The buyer moves to the top</h3>
+      <p>You see the name, the <b>@username</b> and the price from the comment. <code>mine 280</code> means ₱280.</p>
+      <figure><img src="manual/09-buyer-pinned.jpg" alt="Pinned buyer card" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">13</span><div class="step-body">
+      <h3>Check and print</h3>
+      <p>The first time, click <b>Preview label</b>. Fix the name or price if needed. Click <b>Confirm &amp; Print</b>.</p>
+      <figure><img src="manual/10-preview.jpg" alt="Label preview with Confirm and Print" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">14</span><div class="step-body">
+      <h3>Go faster with Auto-Print</h3>
+      <p>Click <b>Auto-Print</b> at the top so it says <b>ON</b>. Now a label prints every time you pin a buyer.</p>
+      <p>You can also pin the comment <b>inside the TikTok app</b>. The app follows.</p>
+      <figure><img src="manual/11-autoprint.jpg" alt="Auto-Print button" loading="lazy"></figure>
+      <div class="tip"><b>More shortcuts</b><span>Copied a comment? Press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to pin it. Sell at fixed prices? Open <b>Settings → Prices</b> and type the final price in <b>MINE</b>, <b>LOCK</b>, <b>GRAB</b> and <b>AUTO LOCK</b>, for example 150, 200, 250 and 350. There is nothing to add up: the price you type is the price that prints. A comment with "lock" (or "lak", "L1") gets the LOCK price, "grab" the GRAB price, "auto lock" the AUTO LOCK price, and any other mine the MINE price. Leave a box blank if you do not use it.</span></div>
+    </div></div>
+    <div class="step"><span class="num">15</span><div class="step-body">
+      <h3>Stop double prints</h3>
+      <p>Sometimes two buyers want the same item, for example one types <b>lock</b> and then another types <b>auto</b> or <b>grab</b>. With <b>Instant Print</b>, both labels print before you can stop them.</p>
+      <ul>
+        <li><b>Pin right away</b>, while the item is still shown on the live. The screenshot proof is taken the moment you pin, not when you print. If you pin late, the picture may not show the item.</li>
+        <li>Wait with the <b>print</b>, not the pin. Set <b>Auto-Print Mode</b> to <b>Always Review &amp; Confirm</b> or <b>3-Second Countdown</b>. The preview shows first. Close it if it is the wrong buyer.</li>
+        <li>A closed preview prints nothing and adds <b>no row</b> to the daily tab.</li>
+        <li>Still printed a wrong one? Delete that row in the Google Sheet. The invoice reads the sheet, so the buyer is not billed for it. See <a href="#invoice">Part 9</a>.</li>
+      </ul>
+    </div></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="part" id="pf">
+    <div class="part-head"><span class="tag">Part 5</span><h2>Payment first (PF) and COD</h2><p>Give a discount to buyers who pay first.</p></div>
+    <div class="step"><span class="num">16</span><div class="step-body">
+      <h3>Set your PF discount once</h3>
+      <p>Open <b>Settings → Prices</b>. Type the discount, like <code>20</code>. Or by price: <code>0-199=10, 200-299=20, 300+=30</code>.</p>
+      <p>When a buyer writes <b>PF</b> in the comment, the label shows <b>PF</b> and the lower price. Everyone else gets the price only.</p>
+      <figure><img src="manual/12-pf-label.jpg" alt="A label with a PF tag and the discounted price" loading="lazy"><figcaption>"mine 280 PF" with a ₱20 discount prints PF ₱260.</figcaption></figure>
+    </div></div>
+    <div class="step"><span class="num">17</span><div class="step-body">
+      <h3>Pick the Sticker PF tag</h3>
+      <p>In <b>Settings → Prices</b>, under <b>Sticker PF tag</b>, pick one:</p>
+      <ul>
+        <li><b>Auto (PF if comment says PF):</b> only comments with PF get the PF price. The app writes <code>PF</code> in the <b>MOP</b> column of the daily tab, so the invoice knows which items are PF.</li>
+        <li><b>All PF:</b> every item gets the PF price. The app leaves <b>MOP empty</b>. You fill it in yourself (GCASH, COD…). The invoice counts <b>every</b> row as PF.</li>
+        <li><b>No PF (price only):</b> no PF discount on any item.</li>
+      </ul>
+      <p>For a PF item, the app writes the <b>regular price</b> in <b>AMOUNT</b> and the PF discount in <b>DEDUCTION</b>.</p>
+      <div class="warn"><b>Keep the same setting when you make invoices</b><span>The invoice uses the <b>Sticker PF tag</b> and the <b>PF discount</b> as they are now. If the live was All PF, keep it on All PF until you have sent the invoices.</span></div>
+    </div></div>
+  </section>
+
+  <!-- 6 -->
+  <section class="part" id="jj">
+    <div class="part-head"><span class="tag">Part 6</span><h2>JJ list (joy reservers)</h2><p>Get a warning when a buyer who never checks out comments again.</p></div>
+    <div class="step"><span class="num">18</span><div class="step-body">
+      <h3>Add their usernames</h3>
+      <p>Open <b>Settings</b>. Find the <b>JJ</b> list. Type one username per line. Click <b>Add usernames</b>.</p>
+      <figure><img src="manual/13-jj-list.jpg" alt="The JJ list in Settings" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">19</span><div class="step-body">
+      <h3>See the warning</h3>
+      <p>When they comment <b>mine</b> again, a big red <b>JJ MINER!</b> box pops up, and the app can say it out loud. Click <b>OK</b> to close it.</p>
+      <div class="tip"><b>Pick the voice and the words</b><span>Open <b>Settings → Returning JJ Miners</b>. In <b>Alert voice</b>, pick any voice on the laptop (<b>Auto</b> uses a Filipino voice first). Under <b>What the app says</b>, type what it says when a JJ buyer mines, an RTS buyer mines, a JJ/RTS buyer joins the live, and a new buyer reaches the mine number. Tagalog is fine. Use <code>{name}</code> for the buyer's name, <code>{type}</code> for J J or R T S and <code>{number}</code> for the mine number. An empty box uses the standard words. Click <b>Enable / test alert sounds</b> to hear it.</span></div>
+      <p>When a JJ or RTS buyer <b>joins your live</b> or writes <b>any comment</b>, you also see <b>JJ PUMASOK SA LIVE!</b> or <b>JJ NAG-COMMENT!</b> once.</p>
+      <div class="tip"><b>No need to type them twice</b><span>Mark a row <code>JJ</code> or <code>RTS</code> in your daily tab (ORDER ID, MOP or PAID). The app adds that buyer to the list by itself within 5 minutes.</span></div>
+      <figure><img src="manual/14-jj-alert.jpg" alt="A big red JJ MINER warning in the middle of the screen" loading="lazy"></figure>
+    </div></div>
+  </section>
+
+  <!-- 7 -->
+  <section class="part" id="printer">
+    <div class="part-head"><span class="tag">Part 7</span><h2>Printers</h2><p>Niimbot over Bluetooth, or another brand through Windows.</p></div>
+    <div class="step"><span class="num">20</span><div class="step-body">
+      <h3>Choose in Settings</h3>
+      <p>Open <b>Settings</b>. Under <b>Printer</b>, pick one:</p>
+      <figure><img src="manual/15-printer-settings.jpg" alt="Printer choices in Settings" loading="lazy"></figure>
+    </div></div>
+    <div class="step"><span class="num">21</span><div class="step-body">
+      <h3>Niimbot</h3>
+      <ul>
+        <li>Turn the printer on.</li>
+        <li>Click <b>Pair Niimbot</b> at the top of the app and pick it from the list.</li>
+        <li>Do <b>not</b> pair it in Windows Bluetooth settings first.</li>
+      </ul>
+    </div></div>
+    <div class="step"><span class="num">22</span><div class="step-body">
+      <h3>Another brand (Xprinter, iDPRT, Munbyn and others)</h3>
+      <p>Do this once in Windows:</p>
+      <ul>
+        <li>Install the printer's driver from the brand's website. Connect it by USB or Bluetooth.</li>
+        <li>Open Windows <b>Settings → Bluetooth &amp; devices → Printers &amp; scanners</b>. Click your printer. Click <b>Set as default</b>.</li>
+        <li>Click <b>Printing preferences</b>. Set the paper size to <b>50 × 30 mm</b> (or 40 × 20 mm).</li>
+        <li>In the app, pick <b>Other printer (Windows)</b>.</li>
+      </ul>
+      <div class="tip"><b>No print window</b><span>Open the app from the desktop icon. Then each label goes straight to your printer.</span></div>
+      <div class="tip"><b>Auto-Detect Roll works here too</b><span>With <b>Paper size → Auto-Detect Roll</b>, the app reads the paper size of your <b>default</b> Windows printer, for example "TIKTOK (50X30)" → 50 × 30 stickers. The line under Auto-Detect Roll shows what it found. If the default printer is set to a size that is not a sticker (such as 100 × 150 shipping), stickers <b>wait</b> instead of printing, with a red message. Make your sticker printer the default again (or pick 50 × 30 mm), and they print. With a Niimbot, Auto-Detect reads the roll's chip instead.</span></div>
+    </div></div>
+    <div class="step"><span class="num">23</span><div class="step-body">
+      <h3>Label not in the middle?</h3>
+      <p>Click <b>Full view</b> at the top. Click <b>Test PIN</b>, then <b>Preview label</b>. Use the arrow buttons next to <b>NUDGE</b> to move it. Print a test label. Repeat until it fits.</p>
+    </div></div>
+    <div class="step"><span class="num">24</span><div class="step-body">
+      <h3>Shipping labels (100 × 150): set the printer once</h3>
+      <p>Shipping labels use a bigger roll than your stickers. Set it up once so you never fix the print window again:</p>
+      <ul>
+        <li>In Windows, add your printer a second time (Control Panel → Devices and Printers → Add a printer → same port and driver). Name it, for example, <b>Shipping Labels</b>.</li>
+        <li>Open that printer's <b>Printing preferences</b>. Set the paper to <b>100 × 150 mm</b>. Leave your sticker printer at 50 × 30.</li>
+        <li>In the app, open <b>Settings → Printer</b>. At the top, under <b>WHAT ARE YOU PRINTING NOW?</b>, click <b>📦 Shipping labels · 100×150 mm</b>. Pick that printer in <b>Shipping printer</b>. It is saved.</li>
+      </ul>
+      <p>Now the shipping <b>Print</b> button opens the <b>print preview</b>. Nothing prints until you check it:</p>
+      <ul>
+        <li>It shows the first ticked label and the printer under <b>Print on</b>.</li>
+        <li>It reads that printer's paper size from Windows. A green <b>✓ Paper: 100mm x 150mm</b> (the paper name in Windows) means it is right. A red <b>✗</b> (for example 50 × 30, sticker size) keeps the Print button off, so no shipping label is wasted.</li>
+        <li>It checks that the printer is ready: a green <b>✓ Printer ready</b>. A red <b>✗ Not ready</b> (printer error, off, paused, or a job stuck in the Windows print queue) keeps the Print button off and says what to fix. Fix it, then click <b>Check again</b>.</li>
+        <li>Tick <b>The 100×150 shipping roll is loaded</b>, then click <b>Print</b>. The labels go straight to that printer by USB. The printer you pick is remembered.</li>
+      </ul>
+      <p>The labels go to the printer in <b>one job</b>, at <b>actual size</b> (like "Scale: Default" in Chrome), in sharp black and white so barcodes stay crisp. TikTok's labels are A6 (105 × 148 mm): on a 100 × 150 roll only the blank white side margins are trimmed, nothing is shrunk. The app watches the job: if the printer reports an error, it <b>cancels the rest at once</b> and a red message says how many labels Windows had already sent. Printed labels show <b>✓ Printed</b> and are unticked, so the next <b>Print</b> only prints what is left.</p>
+      <h3>Print only some labels</h3>
+      <p>Each label in the list has a <b>tick box</b>. Only ticked labels print, and the button says, for example, <b>Print 2 of 6 labels</b>. Some already printed? Untick them. <b>Tick all</b> and <b>Untick all</b> are above the list.</p>
+      <p>Shipping labels always print by USB through Windows, not by Bluetooth.</p>
+      <h3>Switch rolls in one click</h3>
+      <p>Each time you change the roll, tell the app which one is in. Use <b>WHAT ARE YOU PRINTING NOW?</b> in <b>Settings → Printer</b>. (The Shipping Labels card shows <b>100×150 mm only</b>: shipping labels never print on 50×30.)</p>
+      <ul>
+        <li><b>🏷️ Live stickers · 50×30 mm</b>: for the live. Stickers print as usual.</li>
+        <li><b>📦 Shipping labels · 100×150 mm</b>: live stickers <b>wait</b>, so none is wasted on a big label. They print as soon as you switch back.</li>
+      </ul>
+      <div class="tip"><b>Forgot to switch?</b><span>Printing from the print preview switches to Shipping labels for you. Before the live, load the 50×30 roll and click <b>Live stickers</b>.</span></div>
+      <div class="tip"><b>Want to see the real print preview first?</b><span>In the app's print preview, click <b>Open the browser print preview</b>. The ticked labels open in their own browser window with the normal print preview, even when the app was opened from the desktop icon. The first time, choose your 100×150 printer, paper <b>100mm x 150mm</b>, Scale <b>Default</b>, Margins <b>None</b>: that window remembers them. After printing, untick the labels that came out.</span></div>
+    </div></div>
+    <div class="step"><span class="num">25</span><div class="step-body">
+      <h3>Faster Bluetooth and FlashLabel Bluetooth</h3>
+      <ul>
+        <li><b>Turbo</b> (Niimbot Bluetooth): sends two label rows at a time. Turn it off if a label prints wrong.</li>
+        <li><b>Lighter label</b>: sends about half the data per label, so it prints faster. Text can look a little rougher, so check that the QR still scans.</li>
+        <li><b>FlashLabel Bluetooth (TEST)</b>: wireless printing to a FlashLabel. Print a test label first. Upside down? Turn <b>Flip</b> on. A black block or a white negative? Turn <b>Invert</b> on. Too far left or too high? Raise <b>Move right</b> or <b>Move down</b> (mm).</li>
+      </ul>
+    </div></div>
+  </section>
+
+  <!-- 8 -->
+  <section class="part" id="sheet">
+    <div class="part-head"><span class="tag">Part 8</span><h2>Google Sheet (optional)</h2><p>Only needed for the daily sales tab, the invoice, the JJ and RTS lists from a sheet, and usernames on shipping labels.</p></div>
+    <p>Open <b>Start menu → Live Pin Printer → Google Sheet setup guide</b> and follow it. It takes about 10 minutes. A script makes all the tabs for you.</p>
+    <div class="tip"><b>Downpayment (DP) column</b><span>If a buyer pays part first, type the amount in the <b>DP</b> column of the daily tab, on that buyer's item row. Any column whose header has <b>DP</b> or <b>DOWN PAYMENT</b> in it works, such as <code>DP</code> or <code>DP AMOUNT</code>. Keep <b>DEDUCTION</b> for TikTok fees and the PF discount only.</span></div>
+    <div class="warn"><b>Adding a new column?</b><span>Put it at the <b>end</b>, after the last column. The app writes the name, username and price into fixed columns, so a column added in the middle moves them.</span></div>
+    <div class="tip"><b>Edit the sheet inside the app</b><span>Click <b>Sheet</b> at the top. Your Google Sheet opens in the app. Pick a <b>Tab</b> and type: it saves straight to your sheet. The Dashboard and invoices read it on their next refresh. Blank or asks you to sign in? Sign in to Google in this browser with the account that owns the sheet, then click <b>Reload</b>, or click <b>Open in browser</b>.</span></div>
+  </section>
+
+  <!-- 9 -->
+  <section class="part" id="invoice">
+    <div class="part-head"><span class="tag">Part 9</span><h2>Invoice for a buyer</h2><p>Make a message with the items and the total. Paste it in the buyer's chat.</p></div>
+    <div class="tip"><b>LIVE PIN DASHBOARD: who mined, how many, how much</b><span>At the very top of the live page, the <b>LIVE PIN DASHBOARD</b> lists every buyer who mined in the daily tab, with their <b>Items</b> and <b>Total mined</b>, and how many of their items are still unpaid. It reads your Google Sheet, so rows you fixed or deleted there are fixed here too (cancelled rows are not counted). A buyer asks how many they mined? Type their name in <b>Search buyer</b>. Sort by biggest total, most items or name, or pick an earlier daily tab. It reads the sheet again every 45 seconds and a moment after each print; click <b>Reload</b> to read it now. Each buyer is a box with the username, items mined and total amount. <b>Click a buyer's box</b> to open that buyer's invoice, ready to copy. It replaces the old printed stickers list.</span></div>
+    <div class="step"><span class="num">26</span><div class="step-body">
+      <h3>Open the invoice</h3>
+      <p>In the <b>LIVE PIN DASHBOARD</b>, click the buyer's <b>box</b>, or click <b>Invoice</b> at the top of the dashboard. Or click <b>Dashboard</b> and then <b>Invoice</b> next to an unpaid buyer.</p>
+    </div></div>
+    <div class="step"><span class="num">27</span><div class="step-body">
+      <h3>Pick the daily tab</h3>
+      <p><b>Items from</b> is set to <b>Google Sheet daily tab</b>. The invoice is made from the rows in your sheet, not from what the app printed. So a wrong or double print you deleted in the sheet is not billed.</p>
+      <p>Pick the <b>Daily tab</b>. The first one is tonight's live. Changed the sheet? Click the <b>refresh</b> button next to it.</p>
+      <ul>
+        <li>Only items <b>still to pay</b> are billed: <b>PAID</b> is empty and <b>ORDER ID</b> is empty (or just <code>PF</code>).</li>
+        <li>Not billed: rows with anything in <b>PAID</b> (YES, a date…), rows with an order number (already checked out), and rows with <b>CANCELLED</b>, <b>RTS</b>, <b>JJ</b> or <b>PERSONAL</b>, and <b>FREE</b> or ₱0 rows. A buyer who already paid everything is not in the list.</li>
+        <li>PF items show the regular price, then one <b>PF discount</b> line. The discount comes from <b>Settings → Prices</b>, not from DEDUCTION.</li>
+        <li>The <b>DP</b> column of the rows still to pay comes off the total.</li>
+      </ul>
+      <div class="tip"><b>The old way</b><span>Pick <b>Printed Stickers Ledger (this app)</b> under <b>Items from</b> to bill what the app printed instead.</span></div>
+    </div></div>
+    <div class="step"><span class="num">28</span><div class="step-body">
+      <h3>Find the buyer and copy</h3>
+      <p>Type part of the username in <b>Search buyer</b>. Pick the buyer. Check the text, change it if needed, and click <b>Copy Invoice</b>. <b>Copy All Buyers</b> copies everyone at once.</p>
+      <p>It looks like this:</p>
+      <p><code>2 items x ₱100 = ₱200</code><br><code>1 item x ₱180 (PF) = ₱180</code><br><code>PF discount (1 item x ₱20): -₱20</code><br><code>TOTAL: ₱360</code><br><code>Less downpayment (DP): -₱50</code><br><code>BALANCE: ₱310</code></p>
+      <div class="tip"><b>Unpaid from earlier lives</b><span>Tick <b>Include unpaid items from earlier lives</b> to add rows from the last 14 days where <b>PAID</b> and <b>ORDER ID</b> are both empty.</span></div>
+    </div></div>
+    <div class="step"><span class="num">29</span><div class="step-body">
+      <h3>Paid, but not checked out yet</h3>
+      <p>In the <b>LIVE PIN DASHBOARD</b>, click <b>Paid, Not CO</b>. It lists buyers whose rows in your daily tabs have <b>PAID = YES</b> but no order number yet.</p>
+      <ul>
+        <li>Search and pick the buyer. The message lists their paid items and the daily tabs they are in.</li>
+        <li>Type your own line in <b>Reminder at the end</b>. It is saved for next time.</li>
+        <li>Click <b>Copy Message</b> and send it, or <b>Copy All Buyers</b> for everyone. Click <b>refresh</b> after you change the sheet.</li>
+      </ul>
+    </div></div>
+  </section>
+
+  <!-- 10 -->
+  <section class="part" id="bales">
+    <div class="part-head"><span class="tag">Part 10</span><h2>Bales: profit per bale</h2><p>See how much each bale has earned, what is left, and what a piece pays you after TikTok fees.</p></div>
+    <div class="step"><span class="num">30</span><div class="step-body">
+      <h3>Connect your workbook once</h3>
+      <p>Click <b>Bales</b> at the top. Open the <b>Bale list</b> tab and paste your <b>LIVE SELLING SALES</b> Google Sheet link. Click <b>Update from Google Sheet</b>.</p>
+      <ul>
+        <li>The workbook needs a <b>BALE SETTINGS</b> tab with the columns <b>BALE CODE</b>, <b>TOTAL PCS</b>, <b>BALE COST</b> and <b>CAPITAL PER PC</b>. Mark the bales you want with <b>ADDED</b> in a <b>STATUS</b> column (no STATUS column: every row is used).</li>
+        <li>Sales come from the <b>OVERALL</b> tab: <b>ITEM CODE</b> (the bale code), <b>TOTAL ITEM/S</b>, <b>AMOUNT</b>, <b>DEDUCTION</b> and <b>PAID</b>. Only <b>PAID = YES</b> rows count.</li>
+        <li>Share the sheet as <b>anyone with the link can view</b>. The numbers are read again each time the window opens.</li>
+      </ul>
+    </div></div>
+    <div class="step"><span class="num">31</span><div class="step-body">
+      <h3>My bales and the Bale report</h3>
+      <ul>
+        <li><b>My bales</b>: pick a price in <b>Sell the rest at</b> and a <b>Payment type</b> (COD, PF or a mix). Each bale shows pieces sold and left, break-even price, profit per piece, earned so far, total profit and how much capital is back. Bales that earned back their capital move to <b>Recovered bales</b>.</li>
+        <li><b>Bale report</b>: pick a bale and a period. See sales per live day, the prices it sold at, how buyers paid, top buyers and every order.</li>
+      </ul>
+    </div></div>
+    <div class="step"><span class="num">32</span><div class="step-body">
+      <h3>Calculator and TikTok fee table</h3>
+      <ul>
+        <li><b>Calculator</b>: pick a bale and type a selling price. It shows the TikTok fees, what you get, the profit per piece, and a table <b>If you sell lower</b>. Change the rates under <b>Fee rates</b> if TikTok changes them.</li>
+        <li><b>TikTok fee table</b>: the fees and payout for a list of prices you choose.</li>
+      </ul>
+      <div class="warn"><b>Numbers suddenly too low?</b><span>Check that the <b>OVERALL</b> tab has no filter on. A filter hides rows from the app.</span></div>
+    </div></div>
+  </section>
+
+  <!-- 11 -->
+  <section class="part" id="problems">
+    <div class="part-head"><span class="tag">Part 11</span><h2>Problems and fixes</h2><p>Find your problem on the left. Do what it says on the right.</p></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>"… is not live right now"</td><td>Start your live in TikTok first. Then click <b>Try Again</b>.</td></tr>
+          <tr><td>"The Euler Stream API key was not accepted"</td><td>Copy the key again from eulerstream.com. Paste it in <b>Settings → Live Connection</b>.</td></tr>
+          <tr><td>"Activate your license…"</td><td>Paste your license key in <b>Settings → License</b> and click <b>Activate</b>.</td></tr>
+          <tr><td>"That license key is not valid"</td><td>Copy the <b>whole</b> key. It starts with <code>LP1.</code> and is very long.</td></tr>
+          <tr><td>The Niimbot is not in the list</td><td>Turn the printer off and on. Use Chrome or Edge. Remove it from Windows Bluetooth settings, then click <b>Pair Niimbot</b> again.</td></tr>
+          <tr><td>Another brand prints nothing</td><td>Make it the <b>default printer</b> in Windows. Open the app from the desktop icon. Pick <b>Other printer (Windows)</b>.</td></tr>
+          <tr><td>The label is too small or cut off</td><td>Set the paper size in the printer's <b>Printing preferences</b> to your label size.</td></tr>
+          <tr><td>"Lost contact with the laptop app"</td><td>The black window was closed. Double-click the desktop icon again.</td></tr>
+          <tr><td>The same item printed twice</td><td>Delete the extra row in the daily tab, then click <b>refresh</b> in the Invoice. Next time use <b>Always Review &amp; Confirm</b> instead of Instant Print. See step 15.</td></tr>
+          <tr><td>The invoice has no DP line</td><td>Type the amount in the <b>DP</b> column on the buyer's row (the header must have DP in it). Click <b>refresh</b> in the Invoice.</td></tr>
+          <tr><td>The invoice has no PF discount, or PF on every item</td><td>Check <b>Settings → Prices → Sticker PF tag</b>. Use the same choice as during the live: <b>All PF</b> or <b>Auto</b>.</td></tr>
+          <tr><td>The invoice says "No rows to bill in tab …"</td><td>Pick the right <b>Daily tab</b>. Check the Google Sheet link in Settings and that anyone with the link can view the sheet.</td></tr>
+          <tr><td>The invoice still says "From the Printed Stickers Ledger" and has no <b>Items from</b></td><td>The app was not restarted after an update. Close the app and the black window, then open it again.</td></tr>
+          <tr><td>The proof picture is blurry</td><td>Make the live window (or the iPhone mirroring window) bigger. Then click <b>Crop live area</b> again.</td></tr>
+          <tr><td>Shipping labels print small, or the print window keeps the sticker paper</td><td>Use the <b>print preview</b>: pick the printer with a green <b>✓ Paper: 100mm x 150mm</b> (the paper name in Windows). See step 24.</td></tr>
+          <tr><td>The print preview says <b>✗ This printer is set to 50 × 30 mm</b></td><td>That is your sticker printer. Pick the 100 × 150 one in <b>Print on</b>. Not there? Set a printer to 100 × 150 in Windows (step 24).</td></tr>
+          <tr><td>Stickers wait with "wrong paper on the default printer"</td><td>Auto-Detect Roll found a non-sticker paper on your default Windows printer. Make your 50 × 30 sticker printer the default in Windows (Printers &amp; scanners → Set as default), or pick <b>50 × 30 mm</b> in Paper size.</td></tr>
+          <tr><td>The print preview says <b>✗ Not ready</b></td><td>Do what it says: red light → open and close the cover, then hold the feed button until GREEN. Job stuck → Settings → Printers &amp; scanners → your printer → Open print queue → Cancel all (restart the laptop if one stays on "Deleting"). Then click <b>Check again</b>.</td></tr>
+          <tr><td>"Printing stopped: 3 of 6 labels printed"</td><td>Fix the printer (see the message). The printed labels are marked <b>✓ Printed</b> and unticked. Click <b>Print</b> again: only the ticked labels print. The label that stopped may have printed partly: check it.</td></tr>
+          <tr><td>Clicking Print shows a short checklist message and no preview</td><td>The app is an old version. Close the app and the black window, then open it again.</td></tr>
+          <tr><td>Stickers do not print and a red message says "waiting: the shipping roll is in"</td><td>Load the 50×30 roll, then click <b>Live stickers</b> in <b>Settings → Printer</b>. The waiting stickers print right away.</td></tr>
+          <tr><td>"Shipping labels did not print … is not on this laptop"</td><td>The printer was renamed or removed in Windows. Pick it again in <b>Shipping printer</b>.</td></tr>
+          <tr><td>No <b>Shipping printer</b> choice in Settings</td><td>The app was not restarted after an update. Close the app and the black window, then open it again.</td></tr>
+          <tr><td>Bales says "Could not read the BALE SETTINGS and OVERALL tabs"</td><td>Check the workbook link in <b>Bales → Bale list</b> and that anyone with the link can view the sheet.</td></tr>
+          <tr><td>Bale numbers dropped all at once</td><td>Turn off the filter on the <b>OVERALL</b> tab, then click <b>Update from Google Sheet</b>.</td></tr>
+          <tr><td>"Port 3000 is busy"</td><td>The app is already open. Close the extra black window, or restart the laptop.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 12 -->
+  <section class="part" id="help">
+    <div class="part-head"><span class="tag">Part 12</span><h2>Help and feedback</h2><p>We are here to help.</p></div>
+    <div class="step"><span class="num">?</span><div class="step-body">
+      <h3>Open Help</h3>
+      <p>Click the <b>play icon</b> at the top right of the app. There you find:</p>
+      <ul>
+        <li><b>How-to videos</b> with voice: setup, selling on a live, and printers.</li>
+        <li><b>This manual</b>.</li>
+        <li><b>Send feedback</b>: tell us what you like and what to improve. We read every message.</li>
+      </ul>
+      <figure><img src="manual/16-help-button.jpg" alt="The Help button at the top right" loading="lazy"></figure>
+    </div></div>
+    <a class="back" href="#top">Back to the top ↑</a>
+  </section>
+</main>
+
+<footer>Live Pin Printer · Not affiliated with TikTok, ByteDance or Niimbot.</footer>
+</body>
+</html>
