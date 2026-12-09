@@ -116,6 +116,7 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
       <li><a href="#pf">Payment first (PF) and COD</a></li>
       <li><a href="#jj">JJ list (joy reservers)</a></li>
       <li><a href="#printer">Printers</a></li>
+      <li><a href="#phone">On a phone, tablet or iPad</a></li>
       <li><a href="#sheet">Google Sheet (optional)</a></li>
       <li><a href="#invoice">Invoice for a buyer</a></li>
       <li><a href="#bales">Bales: profit per bale</a></li>
@@ -295,7 +296,7 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
 
   <!-- 7 -->
   <section class="part" id="printer">
-    <div class="part-head"><span class="tag">Part 7</span><h2>Printers</h2><p>Niimbot over Bluetooth, or another brand through Windows.</p></div>
+    <div class="part-head"><span class="tag">Part 7</span><h2>Printers</h2><p>Niimbot over Bluetooth, another brand through Windows, or (on a phone) any brand through its own app.</p></div>
     <div class="step"><span class="num">20</span><div class="step-body">
       <h3>Choose in Settings</h3>
       <p>Open <b>Settings</b>. Under <b>Printer</b>, pick one:</p>
@@ -364,17 +365,27 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
   </section>
 
   <!-- 8 -->
+  <section class="part" id="phone">
+    <div class="part-head"><span class="tag">Part 8</span><h2>On a phone, tablet or iPad</h2><p>The same app, with no laptop. Works on Android, iPhone and iPad.</p></div>
+    <div class="tip"><b>Open it</b><span>On the phone, open <b>https://vidalpacuri.github.io/live-pin-printer/</b>. iPhone or iPad (Safari): tap <b>Share</b> → <b>Add to Home Screen</b>. Android (Chrome): tap <b>⋮</b> → <b>Add to Home screen</b> or <b>Install app</b>. It now opens like an app.</span></div>
+    <div class="tip"><b>Set it up</b><span>The setup guide appears, like on the laptop. Paste your <b>license key</b>, your <b>TikTok username</b> and your <b>Euler Stream API key</b> (free at eulerstream.com: the phone app needs it). Already set up on the laptop? Laptop: <b>Settings → Export settings</b>. Send the file to the phone, then phone: <b>Settings → Import settings</b>.</span></div>
+    <div class="tip"><b>Print with any label printer</b><span>Connect the printer in its <b>own app</b> first (NIIMBOT, FlashLabel, Phomemo…), with the label size set to 50 × 30 mm. Tap the <b>printer button</b> at the top: it opens <b>Connect your printer</b>. Pick <b>Through the printer's own app</b>. When a sticker is ready, tap <b>Send to printer app</b>, pick the printer app and print. Each sticker needs one tap: phones only open the Share menu when you tap.</span></div>
+    <div class="tip"><b>Niimbot straight from Android</b><span>On Android with Chrome, <b>Niimbot Bluetooth</b> also works with no other app: tap <b>Pair Niimbot</b>. iPhone and iPad do not allow it, so use <b>Printer app (Share)</b> there.</span></div>
+    <div class="warn"><b>Laptop only</b><span>Shipping labels to a Windows printer, and <b>Other printer (Windows)</b>, need the laptop. Keep the phone awake and the app in front during the live: a phone that sleeps drops the live, and the app reconnects when you open it again.</span></div>
+  </section>
+
+  <!-- 9 -->
   <section class="part" id="sheet">
-    <div class="part-head"><span class="tag">Part 8</span><h2>Google Sheet (optional)</h2><p>Only needed for the daily sales tab, the invoice, the JJ and RTS lists from a sheet, and usernames on shipping labels.</p></div>
+    <div class="part-head"><span class="tag">Part 9</span><h2>Google Sheet (optional)</h2><p>Only needed for the daily sales tab, the invoice, the JJ and RTS lists from a sheet, and usernames on shipping labels.</p></div>
     <p>Open <b>Start menu → Live Pin Printer → Google Sheet setup guide</b> and follow it. It takes about 10 minutes. A script makes all the tabs for you.</p>
     <div class="tip"><b>Downpayment (DP) column</b><span>If a buyer pays part first, type the amount in the <b>DP</b> column of the daily tab, on that buyer's item row. Any column whose header has <b>DP</b> or <b>DOWN PAYMENT</b> in it works, such as <code>DP</code> or <code>DP AMOUNT</code>. Keep <b>DEDUCTION</b> for TikTok fees and the PF discount only.</span></div>
     <div class="warn"><b>Adding a new column?</b><span>Put it at the <b>end</b>, after the last column. The app writes the name, username and price into fixed columns, so a column added in the middle moves them.</span></div>
     <div class="tip"><b>Edit the sheet inside the app</b><span>Click <b>Sheet</b> at the top. Your Google Sheet opens in the app. Pick a <b>Tab</b> and type: it saves straight to your sheet. The Dashboard and invoices read it on their next refresh. Blank or asks you to sign in? Sign in to Google in this browser with the account that owns the sheet, then click <b>Reload</b>, or click <b>Open in browser</b>.</span></div>
   </section>
 
-  <!-- 9 -->
+  <!-- 10 -->
   <section class="part" id="invoice">
-    <div class="part-head"><span class="tag">Part 9</span><h2>Invoice for a buyer</h2><p>Make a message with the items and the total. Paste it in the buyer's chat.</p></div>
+    <div class="part-head"><span class="tag">Part 10</span><h2>Invoice for a buyer</h2><p>Make a message with the items and the total. Paste it in the buyer's chat.</p></div>
     <div class="tip"><b>LIVE PIN DASHBOARD: who mined, how many, how much</b><span>At the very top of the live page, the <b>LIVE PIN DASHBOARD</b> lists every buyer who mined in the daily tab, with their <b>Items</b> and <b>Total mined</b>, and how many of their items are still unpaid. It reads your Google Sheet, so rows you fixed or deleted there are fixed here too (cancelled rows are not counted). A buyer asks how many they mined? Type their name in <b>Search buyer</b>. Sort by biggest total, most items or name, or pick an earlier daily tab. It reads the sheet again every 45 seconds and a moment after each print; click <b>Reload</b> to read it now. Each buyer is a box with the username, items mined and total amount. <b>Click a buyer's box</b> to open that buyer's invoice, ready to copy. It replaces the old printed stickers list.</span></div>
     <div class="step"><span class="num">26</span><div class="step-body">
       <h3>Open the invoice</h3>
@@ -410,9 +421,9 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
     </div></div>
   </section>
 
-  <!-- 10 -->
+  <!-- 11 -->
   <section class="part" id="bales">
-    <div class="part-head"><span class="tag">Part 10</span><h2>Bales: profit per bale</h2><p>See how much each bale has earned, what is left, and what a piece pays you after TikTok fees.</p></div>
+    <div class="part-head"><span class="tag">Part 11</span><h2>Bales: profit per bale</h2><p>See how much each bale has earned, what is left, and what a piece pays you after TikTok fees.</p></div>
     <div class="step"><span class="num">30</span><div class="step-body">
       <h3>Connect your workbook once</h3>
       <p>Click <b>Bales</b> at the top. Open the <b>Bale list</b> tab and paste your <b>LIVE SELLING SALES</b> Google Sheet link. Click <b>Update from Google Sheet</b>.</p>
@@ -439,9 +450,9 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
     </div></div>
   </section>
 
-  <!-- 11 -->
+  <!-- 12 -->
   <section class="part" id="problems">
-    <div class="part-head"><span class="tag">Part 11</span><h2>Problems and fixes</h2><p>Find your problem on the left. Do what it says on the right.</p></div>
+    <div class="part-head"><span class="tag">Part 12</span><h2>Problems and fixes</h2><p>Find your problem on the left. Do what it says on the right.</p></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
@@ -477,9 +488,9 @@ footer { color: var(--muted); font-size: 15px; text-align: center; padding-botto
     </div>
   </section>
 
-  <!-- 12 -->
+  <!-- 13 -->
   <section class="part" id="help">
-    <div class="part-head"><span class="tag">Part 12</span><h2>Help and feedback</h2><p>We are here to help.</p></div>
+    <div class="part-head"><span class="tag">Part 13</span><h2>Help and feedback</h2><p>We are here to help.</p></div>
     <div class="step"><span class="num">?</span><div class="step-body">
       <h3>Open Help</h3>
       <p>Click the <b>play icon</b> at the top right of the app. There you find:</p>
