@@ -6,21 +6,21 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const nb = window.niimbluelib;
 
 const SAMPLE_PINS = [
-  { username: '@em.em0013', displayName: 'Em Em', comment: 'mine mi', price: 280 },
-  { username: '@claire_delarosa', displayName: 'Claire', comment: 'mine 250 dress', price: 250 },
-  { username: '@jhen_boutique', displayName: 'Jhen', comment: 'mine 350 blue jacket', price: 350 },
-  { username: '@sarah.kikay', displayName: 'Sarah K', comment: 'mine 150 top', price: 150 },
-  { username: '@rosalie.m', displayName: 'Rose', comment: 'mine 450 floral set', price: 450 },
-  { username: '@bea_fashionph', displayName: 'Bea', comment: 'mine 650 blazer', price: 650 },
+  { username: '@demo_buyer1', displayName: 'Demo Buyer 1', comment: 'mine mi', price: 280 },
+  { username: '@demo_buyer2', displayName: 'Demo Buyer 2', comment: 'mine 250 dress', price: 250 },
+  { username: '@demo_buyer3', displayName: 'Demo Buyer 3', comment: 'mine 350 blue jacket', price: 350 },
+  { username: '@demo_buyer4', displayName: 'Demo Buyer 4', comment: 'mine 150 top', price: 150 },
+  { username: '@demo_buyer5', displayName: 'Demo Buyer 5', comment: 'mine 450 floral set', price: 450 },
+  { username: '@demo_buyer6', displayName: 'Demo Buyer 6', comment: 'mine 650 blazer', price: 650 },
 ];
 const SAMPLE_COMMENTS = [
-  { username: '@glydeladuque', displayName: 'Glydel Aduque', message: 'mine 280 po' },
-  { username: '@claire_delarosa', displayName: 'Claire', message: 'mine 250 next' },
-  { username: '@jhen_boutique', displayName: 'Jhen', message: 'mine 350 please' },
-  { username: '@sarah.kikay', displayName: 'Sarah K', message: 'mine 150 top' },
-  { username: '@rosalie.m', displayName: 'Rose', message: 'mine 450' },
-  { username: '@marian_c', displayName: 'Marian', message: 'hm po yan?' },
-  { username: '@joyce_d', displayName: 'Joyce', message: 'mine 280 akin yan' },
+  { username: '@demo_buyer7', displayName: 'Demo Buyer 7', message: 'mine 280 po' },
+  { username: '@demo_buyer2', displayName: 'Demo Buyer 2', message: 'mine 250 next' },
+  { username: '@demo_buyer3', displayName: 'Demo Buyer 3', message: 'mine 350 please' },
+  { username: '@demo_buyer4', displayName: 'Demo Buyer 4', message: 'mine 150 top' },
+  { username: '@demo_buyer5', displayName: 'Demo Buyer 5', message: 'mine 450' },
+  { username: '@demo_buyer8', displayName: 'Demo Buyer 8', message: 'hm po yan?' },
+  { username: '@demo_buyer9', displayName: 'Demo Buyer 9', message: 'mine 280 akin yan' },
 ];
 
 const DEFAULTS = {
