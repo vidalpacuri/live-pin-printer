@@ -8,8 +8,27 @@
 // These replace the hand-typed temporary amounts in the dashboard's deductions. Orders the report does not
 // have yet still use the RTS FEE / EXTRA SHIPPING FEE typed in the OVERALL tab. The Google Sheet is not changed.
 
-var INCOME = { data: null, names: {}, namesFor: '', month: '' };
+var INCOME = { data: null, names: {}, namesFor: '', month: '', sheetRts: {} };
 const INCOME_KEY = 'mymp_tiktok_income';
+// One shop can have several TikTok accounts. Each upload is tagged with its account (picked before uploading),
+// so the report shows them one by one or all together (All accounts).
+const INC_ACCOUNTS = ['MAIN', 'SECOND', 'THIRD'];
+const incAcctName = (a) => (a ? `${a[0]}${a.slice(1).toLowerCase()} account` : 'Account not set');
+/** The account a file name points to, such as "MAIN income_….xlsx" or "income 3rd.xlsx". */
+function incAccountFromName(name) {
+  const n = String(name || '').toUpperCase();
+  const has = (w) => new RegExp(`(^|[^A-Z0-9])(${w})(?![A-Z0-9])`).test(n); // "MAIN_income", "income-3rd" too
+  if (has('THIRD|3RD|III')) return 'THIRD';
+  if (has('SECOND|2ND|II')) return 'SECOND';
+  if (has('MAIN|FIRST|1ST')) return 'MAIN';
+  return '';
+}
+/** The report's orders for the account picked in the report window (All accounts: every order). */
+function incOrdersView() {
+  const all = Object.values(incomeData().orders);
+  const a = INCOME.account || '';
+  return a ? all.filter((o) => (o.account || '') === (a === 'none' ? '' : a)) : all;
+}
 
 function incomeData() {
   if (!INCOME.data) {
@@ -84,14 +103,20 @@ async function readXlsx(buffer) {
     const text = await zip.text(path);
     if (!text) continue;
     const rows = [];
+    // The To Ship export writes every cell in its own <row>, with the same row number: those are put back together.
+    let out = [], lastRow = null;
     for (const row of byTag(xmlDoc(text), 'row')) {
-      const out = [];
+      const number = row.getAttribute('r');
+      const joined = number !== null && number === lastRow;
+      if (!joined) out = [];
+      lastRow = number;
       for (const c of byTag(row, 'c')) {
         const type = c.getAttribute('t');
         const v = byTag(c, 'v')[0]?.textContent ?? '';
         const value = type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? byTag(c, 't').map((t) => t.textContent).join('') : v;
         out[colIndex(c.getAttribute('r'))] = value;
       }
+      if (joined) rows.pop();
       rows.push(Array.from(out, (x) => (x === undefined ? '' : String(x))));
     }
     sheets.push({ name: s.getAttribute('name'), rows });
@@ -151,12 +176,26 @@ function incomeRows(sheets) {
       // Each TikTok fee on its own, for the fee breakdown (only the ones that are not ₱0).
       feeParts: Object.fromEntries(FEE_NAMES.map((n) => [n, money2(get(r, n))]).filter(([, x]) => x)),
       ship: sellerShip,
+      actualShip: money2(get(r, 'Actual shipping fee')), // shipped: a full refund after this is a return (RTS)
       returnShip: money2(get(r, 'Actual return shipping fee')),
       adj: money2(get(r, 'Adjustments')),
       reason: get(r, 'Adjustment reason').replace(/^\/$/, ''),
       related: get(r, 'Related order ID').replace(/^\/$/, ''),
     });
   }
+  // One order can have two rows in the report (such as a shipping fee charged and then given back the same day).
+  // They are added up into one, so the second row does not replace the first.
+  const byId = new Map();
+  for (const o of out) {
+    const was = byId.get(o.id);
+    if (!was) { byId.set(o.id, o); continue; }
+    for (const k of ['settle', 'sales', 'refund', 'fees', 'ship', 'actualShip', 'returnShip', 'adj']) was[k] = r2i(was[k] + o[k]);
+    for (const [n, x] of Object.entries(o.feeParts)) was.feeParts[n] = r2i((was.feeParts[n] || 0) + x);
+    if (o.settled > was.settled) was.settled = o.settled;
+    was.rows = (was.rows || 1) + 1;
+  }
+  out.length = 0;
+  out.push(...byId.values());
   // The report's own period, such as "2026/11/01 - 2026/12/07".
   const rep = sheets.find((s) => /^reports$/i.test(s.name));
   const period = rep?.rows.find((r) => r.some((x) => /time period/i.test(x)))?.find((x) => /\d{4}\/\d{2}\/\d{2}/.test(x)) || '';
@@ -182,7 +221,11 @@ async function uploadIncome(file) {
   status.textContent = `Reading ${file.name}…`;
   try {
     const sheets = /\.csv$/i.test(file.name) ? readCsv(await file.text()) : await readXlsx(await file.arrayBuffer());
+    // Which TikTok account the file is from: the pick next to Upload, or the file name.
+    const account = incAccountFromName(file.name) || $('incAccount')?.value || '';
+    if (!account) throw new Error('Pick the account first (Main, Second or Third), then upload again.');
     const { rows, period } = incomeRows(sheets);
+    for (const o of rows) o.account = account;
     if (!rows.length) throw new Error('No orders in this file.');
     const data = incomeData();
     let added = 0, updated = 0;
@@ -191,14 +234,14 @@ async function uploadIncome(file) {
       if (!old) added++; else if (JSON.stringify(old) !== JSON.stringify(o)) updated++;
       data.orders[o.id] = o;
     }
-    data.uploads.unshift({ name: file.name, at: Date.now(), period, rows: rows.length, added, updated });
+    data.uploads.unshift({ name: file.name, account, at: Date.now(), period, rows: rows.length, added, updated });
     data.uploads = data.uploads.slice(0, 30);
     saveIncome();
     status.className = 'tiny okText';
-    status.textContent = `${file.name}: ${plural(rows.length, 'row')} read${period ? ` (${period})` : ''} · ${added} new, ${updated} updated, ${rows.length - added - updated} already here (not counted twice).`;
+    status.textContent = `${incAcctName(account)} · ${file.name}: ${plural(rows.length, 'row')} read${period ? ` (${period})` : ''} · ${added} new, ${updated} updated, ${rows.length - added - updated} already here (not counted twice).`;
     toast('TikTok report uploaded', `${added} new orders and adjustments, ${updated} updated`);
     INCOME.month = '';
-    INCOME.namesFor = '';
+    INCOME.namesDone = new Set();
     renderIncome();
     refreshDashWithIncome();
   } catch (err) {
@@ -234,7 +277,9 @@ function refreshDashWithIncome() {
   if (typeof DASH !== 'undefined' && DASH.rts && typeof fillTempFees === 'function') {
     fillTempFees();
     if (typeof renderDash === 'function') renderDash();
-  }
+  } else if (typeof renderDash === 'function') renderDash();
+  // COD orders found in the report are now PAID (settled): redraw the Live Pin Dashboard too.
+  if (typeof renderBuyers === 'function') renderBuyers();
 }
 
 /* ---------- the report window ---------- */
@@ -242,23 +287,25 @@ function refreshDashWithIncome() {
 const ymKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const incMonthKey = (o) => (incomeDate(o.created) ? ymKey(incomeDate(o.created)) : 'unknown');
 function incomeMonths() {
-  const keys = new Set(Object.values(incomeData().orders).map(incMonthKey));
+  const keys = new Set(incOrdersView().map(incMonthKey));
   return [...keys].filter((k) => k !== 'unknown').sort().reverse();
 }
 function monthTitle(key) {
+  if (key === 'all') { const ms = incomeMonths(); return ms.length > 1 ? `All months (${monthTitle(ms[ms.length - 1])} – ${monthTitle(ms[0])})` : 'All months'; }
   const [y, m] = key.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
 function incomeSummary(key) {
-  const list = Object.values(incomeData().orders).filter((o) => incMonthKey(o) === key);
+  const list = incOrdersView().filter((o) => (key === 'all' ? incMonthKey(o) !== 'unknown' : incMonthKey(o) === key));
   const of = (k) => list.filter((o) => incomeKind(o) === k);
   const orders = list.filter((o) => /^order$/i.test(o.type || 'order'));
   const sum = (l, f) => r2i(l.reduce((s, o) => s + f(o), 0));
   return {
     list, orders,
-    sales: sum(orders, (o) => o.sales),
-    refund: sum(orders, (o) => o.refund),
+    // Sales without the items of cancelled and returned orders: those were never income, so no Refunds line.
+    sales: r2i(sum(orders, (o) => o.sales) + sum(orders, (o) => o.refund)),
+    refund: 0,
     fees: sum(orders, (o) => o.fees),
     ship: sum(of('ship'), (o) => o.ship),
     rts: sum(of('rts'), (o) => o.settle),
@@ -271,9 +318,19 @@ function incomeSummary(key) {
 }
 
 /** Buyer names for the order IDs, from the daily tabs of that month's sheet (read once per month). */
+/** Buyer names for one month, or for All months every month that has an RTS, extra shipping or adjustment. */
 async function loadIncomeNames(key) {
-  if (INCOME.namesFor === key) return;
-  INCOME.namesFor = key;
+  if (key !== 'all') return loadNamesForMonth(key);
+  // Every month: an RTS marked in the daily tabs is listed even when TikTok charged nothing.
+  const months = incomeMonths();
+  let fresh = false;
+  for (const k of months) fresh = (await loadNamesForMonth(k, true)) || fresh;
+  if (fresh && !$('incomeModal').hidden && INCOME.month === 'all') renderIncome();
+}
+async function loadNamesForMonth(key, quiet) {
+  INCOME.namesDone = INCOME.namesDone || new Set();
+  if (INCOME.namesDone.has(key)) return false;
+  INCOME.namesDone.add(key);
   const idOf = (k) => { const link = String(S.monthSheets?.[k] || ''); return (link ? link.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/)?.[1] : '') || sheetId(); };
   const id = idOf(key);
   if (!id) return;
@@ -300,62 +357,132 @@ async function loadIncomeNames(key) {
       const r = await fetch(`/api/sheet/orders?id=${encodeURIComponent(id)}&tabs=${encodeURIComponent(part.join(','))}`);
       const data = await r.json();
       for (const [order, info] of Object.entries(data.orders || {})) into[order] = info;
+      // RTS rows of the daily tabs, with the date of their tab (DDMM), for the RTS table.
+      const when = (tab) => { const dd = Number(tab.slice(0, 2)), mo = Number(tab.slice(2, 4)); return new Date(mo - m > 6 ? y - 1 : m - mo > 6 ? y + 1 : y, mo - 1, dd); };
+      for (const [order, info] of Object.entries(data.orders || {})) {
+        if (info.rts) INCOME.sheetRts[order] = { order, username: info.username, name: info.name, part: Boolean(info.kept), d: when(info.tab) };
+      }
+      for (const r of data.rts || []) INCOME.sheetRts[`${r.tab}|${r.username.toLowerCase()}`] = { order: '', username: r.username, name: r.name, d: when(r.tab) };
     } catch { /* names are optional */ }
   }));
   Object.assign(INCOME.names, fromPrev, found);
-  if (!$('incomeModal').hidden) renderIncome();
+  if (!quiet && !$('incomeModal').hidden) renderIncome();
+  return true;
+}
+
+/**
+ * Every RTS of the month: the orders TikTok charged (settled below ₱0), the orders TikTok shipped and refunded in
+ * full without a charge, and every order marked RTS in the daily tabs (₱0 when TikTok did not charge for it).
+ */
+function incomeRtsRows(key) {
+  const all = incOrdersView();
+  const inKey = (d) => Boolean(d) && (key === 'all' || ymKey(d) === key);
+  const two = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}`;
+  const byId = new Map(all.filter((o) => /^order$/i.test(o.type || 'order')).map((o) => [String(o.related || o.id), o]));
+  const rows = [];
+  const seen = new Set();
+  for (const o of all) {
+    if (!/^order$/i.test(o.type || 'order')) continue;
+    const charged = incomeKind(o) === 'rts';
+    const free = !charged && o.refund < 0 && o.settle >= 0 && o.sales + o.refund <= 0 && o.actualShip < 0;
+    if (!charged && !free) continue;
+    const id = String(o.related || o.id);
+    seen.add(id);
+    if (inKey(incomeDate(o.created))) rows.push({ created: o.created, id, loss: charged ? o.settle : 0, note: charged ? '' : 'not charged' });
+  }
+  for (const r of Object.values(INCOME.sheetRts || {})) {
+    if (r.order && seen.has(r.order)) continue;
+    if (INCOME.account && !(r.order && byId.get(r.order))) continue; // account unknown: only under All accounts
+    const o = r.order ? byId.get(r.order) : null;
+    const d = (o && incomeDate(o.created)) || r.d;
+    if (!inKey(d)) continue;
+    rows.push({ created: o ? o.created : ymd(d), id: r.order, loss: 0, note: o ? 'not charged' : 'not in TikTok report', part: r.part, sheet: r });
+  }
+  return rows;
 }
 
 function incomeText(key) {
   const s = incomeSummary(key);
   const p = (n) => pesoX(r2i(n));
   const who = (o) => { const b = INCOME.names[o.related || o.id]; return b ? ` @${b.username}` : ''; };
-  const lines = [`TIKTOK INCOME REPORT · ${monthTitle(key)}`, '',
-    `Sales (items): ${p(s.sales)}`, `Refunds: ${p(s.refund)}`, `TikTok fees: ${p(s.fees)}`,
-    `Extra shipping (${s.shipList.length} orders): ${p(s.ship)}`, `RTS loss (${s.rtsList.length} orders): ${p(s.rts)}`,
+  const lines = [`TIKTOK INCOME REPORT · ${monthTitle(key)} · ${INCOME.account ? incAcctName(INCOME.account === 'none' ? '' : INCOME.account) : 'All accounts'}`, '',
+    `Sales (without cancelled and returned): ${p(s.sales)}`, `TikTok fees: ${p(s.fees)}`,
+    `Extra shipping (${s.shipList.length} orders): ${p(s.ship)}`, `RTS (${incomeRtsRows(key).length} orders, ${s.rtsList.length} charged): ${p(s.rts)}`,
     `Tax & adjustments: ${p(s.tax)}`, `TOTAL SETTLEMENT FROM TIKTOK: ${p(s.settle)}`];
   const newest = (l) => l.slice().sort((a, b) => String(b.created).localeCompare(String(a.created)));
-  if (s.rtsList.length) lines.push('', 'RTS:', ...newest(s.rtsList).map((o) => `  ${o.created} ${o.id}${who(o)} ${p(o.settle)}`));
+  const rtsAll = incomeRtsRows(key);
+  const whoRts = (x) => who({ id: x.id }) || (x.sheet ? ` @${x.sheet.username}` : '');
+  if (rtsAll.length) lines.push('', 'RTS:', ...newest(rtsAll).map((x) => `  ${x.created} ${x.id || '(no order no.)'}${whoRts(x)} ${x.loss ? p(x.loss) : `₱0 (${x.note})`}`));
   if (s.shipList.length) lines.push('', 'Extra shipping:', ...newest(s.shipList).map((o) => `  ${o.created} ${o.id}${who(o)} ${p(o.ship)}`));
   return lines.join('\n');
 }
 
 function renderIncome() {
   const months = incomeMonths();
-  if (!months.includes(INCOME.month)) INCOME.month = months[0] || '';
+  if (!months.includes(INCOME.month) && !(INCOME.month === 'all' && months.length > 1)) INCOME.month = months[0] || '';
   const pick = $('incMonth');
   pick.replaceChildren(...months.map((k) => el('option', { value: k, text: monthTitle(k) })));
   pick.value = INCOME.month;
-  $('incMonths').replaceChildren(...months.map((k) => el('button', {
-    type: 'button', role: 'tab', class: k === INCOME.month ? 'active' : '', 'aria-selected': String(k === INCOME.month), text: monthTitle(k),
+  $('incMonths').replaceChildren(...[...(months.length > 1 ? ['all'] : []), ...months].map((k) => el('button', {
+    type: 'button', role: 'tab', class: `${k === INCOME.month ? 'active' : ''}${k === 'all' ? ' allTab' : ''}`, 'aria-selected': String(k === INCOME.month), text: k === 'all' ? 'All months' : monthTitle(k),
     onclick: () => { INCOME.month = k; renderIncome(); },
   })));
   const data = incomeData();
   const last = data.uploads[0];
+  const lastSettled = Object.values(data.orders).map((o) => String(o.settled || '')).filter((x) => /^\d{4}/.test(x)).sort().pop() || '';
   $('incUploads').textContent = last
-    ? `Last upload: ${last.name}${last.period ? ` · period ${last.period}` : ''} · ${new Date(last.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${plural(Object.keys(data.orders).length, 'report row')} saved on this laptop`
+    ? `Last upload: ${last.account ? `${incAcctName(last.account)} · ` : ''}${last.name}${last.period ? ` · period ${last.period}` : ''} · ${new Date(last.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${plural(Object.keys(data.orders).length, 'report row')} saved on this laptop${lastSettled ? ` · newest settlement in the report: ${lastSettled} (orders settled after this need a new export)` : ''}`
     : '';
   $('incBody').hidden = !months.length;
   $('incEmpty').hidden = Boolean(months.length);
   if (!months.length) { drawIcons(); return; }
   const key = INCOME.month;
+  // Accounts: All accounts (together) or one at a time, and a table of every account for this month.
+  {
+    const allOrders = Object.values(data.orders);
+    const have = [...INC_ACCOUNTS.filter((a) => allOrders.some((o) => o.account === a)), ...(allOrders.some((o) => !o.account) ? ['none'] : [])];
+    if (INCOME.account && !have.includes(INCOME.account)) INCOME.account = '';
+    const label = (a) => (a === 'none' ? 'Account not set' : `${a[0]}${a.slice(1).toLowerCase()}`);
+    $('incAccts')?.replaceChildren(...(have.length > 1 ? ['', ...have] : []).map((a) => el('button', {
+      type: 'button', role: 'tab', class: (INCOME.account || '') === a ? 'active' : '', 'aria-selected': String((INCOME.account || '') === a), text: a ? label(a) : 'All accounts',
+      onclick: () => { INCOME.account = a; renderIncome(); },
+    })));
+    const card = $('incAcctCard');
+    if (card) {
+      card.hidden = !have.some((a) => a !== 'none');
+      const keep = INCOME.account;
+      const p2 = (n) => pesoX(r2i(n));
+      const row = (a) => { INCOME.account = a; const m = incomeSummary(key); INCOME.account = keep; return m; };
+      const cells = (name, m, cls = '') => el('tr', { class: cls }, el('td', {}, el('b', { text: name })), el('td', { class: 'num', text: String(m.orders.length) }),
+        el('td', { class: 'num', text: p2(m.sales) }), el('td', { class: 'num pinkText', text: p2(m.fees) }), el('td', { class: 'num pinkText', text: p2(m.ship) }),
+        el('td', { class: 'num pinkText', text: p2(m.rts) }), el('td', { class: 'num pinkText', text: p2(m.tax) }), el('td', { class: `num ${m.settle < 0 ? 'pinkText' : 'okText'}` }, el('b', { text: p2(m.settle) })));
+      $('incByAcct')?.replaceChildren(...have.map((a) => cells(label(a), row(a))), cells('All accounts', row(''), 'incAcctTotal'));
+    }
+  }
   const s = incomeSummary(key);
+  const rtsRows = incomeRtsRows(key);
+  const rtsFree = rtsRows.filter((x) => !x.loss).length;
   const p = (n) => pesoX(r2i(n));
   const pct = (n, of) => (of ? `${(Math.abs(n) / of * 100).toFixed(1)}%` : '—');
 
   // Top: what TikTok paid, and three quick numbers.
   const kpi = (label, value, sub, cls = '') => el('div', { class: `incKpi ${cls}` }, el('span', { text: label }), el('b', { text: value }), sub ? el('small', { text: sub }) : null);
+  const takenOff = r2i(s.sales - s.settle);
   $('incHero').replaceChildren(
-    kpi(`TikTok paid you · ${monthTitle(key)}`, p(s.settle), `total settlement of ${plural(s.orders.length, 'order')} (${s.cancelled.length} cancelled at ₱0)`, 'main'),
-    kpi('Sales (items)', p(s.sales), 'items subtotal after discounts'),
-    kpi('Average per order', p(s.orders.length ? s.settle / s.orders.length : 0), 'settlement ÷ orders'),
-    kpi('TikTok fees', pct(s.fees, s.sales), `of sales · ${p(s.fees)}`));
+    kpi(`TikTok paid you · ${monthTitle(key)}`, p(s.settle), s.sales ? `${pct(s.settle, s.sales)} of your sales reached you` : 'total settlement', 'main'),
+    kpi('Sales', p(s.sales), 'items sold, without cancelled and returned orders'),
+    kpi('TikTok fees', p(s.fees), s.sales ? `${pct(s.fees, s.sales)} of sales · commission, transaction and the other fees` : 'commission, transaction and the other fees', 'neg'),
+    kpi('Orders', String(s.orders.length), `${s.cancelled.length} cancelled at ₱0 · ${plural(rtsRows.length, 'RTS')} · ${s.shipList.length} with extra shipping`));
+  // One plain sentence first, so the month reads at a glance.
+  const parts = [[s.refund, 'refunds'], [s.fees, 'TikTok fees'], [s.shipAll, 'shipping you paid'], [s.tax, 'tax and adjustments']]
+    .filter(([v]) => Math.abs(v) >= 0.01).map(([v, w]) => `${p(Math.abs(v))} ${w}`);
+  $('incSummary').textContent = `${key === 'all' ? `Across ${plural(months.length, 'month')}` : `In ${monthTitle(key)}`}, you sold ${p(s.sales)} in items (cancelled and returned orders not counted). After ${parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'no deductions'}, TikTok paid you ${p(s.settle)}${s.sales ? ` (${pct(s.settle, s.sales)} of sales)` : ''}.`;
 
   // Where the sales went: each step from sales down to the settlement, as bars.
   const other = r2i(s.settle - (s.sales + s.refund + s.fees + s.shipAll + s.tax));
   const steps = [
-    ['Sales (items)', 'what buyers paid for the items', s.sales, ''],
-    ['Refunds', 'cancelled and returned items', s.refund, 'minus'],
+    ['Sales', 'items sold, without cancelled and returned orders', s.sales, ''],
     ['TikTok fees', 'commission, transaction and the other fees', s.fees, 'minus'],
     ['Shipping fee you paid', `Seller shipping fee: ${p(Math.abs(s.ship))} extra shipping + ${p(Math.abs(s.shipAll - s.ship))} on RTS orders`, s.shipAll, 'minus'],
     ['Tax & adjustments', 'withholding tax and other adjustments', s.tax, 'minus'],
@@ -365,27 +492,51 @@ function renderIncome() {
   const flow = (label, sub, amount, cls, total) => el('div', { class: `flowRow${total ? ' total' : ''}` },
     el('div', { class: 'lbl' }, label, el('small', { text: sub })),
     el('div', { class: 'flowTrack' }, el('div', { class: `flowFill ${cls}`, style: `width:${Math.max(0.5, Math.abs(amount) / top * 100)}%` })),
-    el('div', { class: 'amt', text: p(amount) }));
+    el('div', { class: `amt${amount < 0 && !total ? ' neg' : ''}`, text: p(amount) }));
   $('incFlow').replaceChildren(...steps.map(([l, sub, a, c]) => flow(l, sub, a, c)), flow('TikTok paid you', 'total settlement', s.settle, 'total', true));
 
   // TikTok fees, one bar each.
   const fees = Object.entries(s.feeParts).filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => a[1] - b[1]);
   const feeTop = Math.max(1, ...fees.map(([, v]) => Math.abs(v)));
-  $('incFeeNote').textContent = fees.length ? `${p(s.fees)} in all · ${pct(s.fees, s.sales)} of sales` : 'Upload the report again to see each fee (this copy was saved before the app read them).';
+  $('incFeeNote').textContent = fees.length ? `What TikTok takes from your sales: ${p(s.fees)} in all · ${pct(s.fees, s.sales)} of sales` : 'Upload the report again to see each fee (this copy was saved before the app read them).';
   $('incFees').replaceChildren(...fees.map(([name, v]) => el('div', { class: 'flowRow' },
     el('div', { class: 'lbl' }, name, el('small', { text: `${pct(v, s.sales)} of sales` })),
     el('div', { class: 'flowTrack' }, el('div', { class: 'flowFill minus', style: `width:${Math.abs(v) / feeTop * 100}%` })),
-    el('div', { class: 'amt', text: p(v) }))));
+    el('div', { class: `amt${v < 0 ? ' neg' : ''}`, text: p(v) }))));
 
   // Losses to watch.
   const loss = (label, value, sub, quiet) => el('div', { class: `lossCard${quiet ? ' quiet' : ''}` }, el('span', { text: label }), el('b', { text: value }), el('small', { text: sub }));
   $('incLoss').replaceChildren(
     loss('Extra shipping', p(s.ship), `${plural(s.shipList.length, 'order')} · ${pct(s.ship, s.sales)} of sales`),
-    loss('RTS loss', p(s.rts), `${plural(s.rtsList.length, 'order')} returned and settled below ₱0`),
+    loss('RTS loss', p(s.rts), `${plural(s.rtsList.length, 'order')} charged${rtsFree ? ` · ${rtsFree} more RTS at ₱0` : ''}`),
     loss('Tax & adjustments', p(s.tax), plural(s.taxList.length, 'adjustment')),
     loss('Cancelled orders', String(s.cancelled.length), `refunded at ₱0: no cost to you`, true));
 
+  // Month by month: every month side by side, newest first (shown in All months).
+  $('incMonthsCard').hidden = key !== 'all';
+  $('incDayCard').hidden = key === 'all';
+  if (key === 'all') {
+    const rows = months.map((k) => ({ k, s: incomeSummary(k) }));
+    const best = Math.max(1, ...rows.map((r) => r.s.settle));
+    const cell = (text, cls) => el('td', { class: cls, text });
+    const otherOf = (m) => r2i(m.settle - (m.sales + m.refund + m.fees + m.shipAll + m.tax));
+    const hasOther = rows.some(({ s: m }) => Math.abs(otherOf(m)) >= 0.01);
+    const minus = (v) => cell(p(v), `num ${Math.abs(v) >= 0.01 ? 'pinkText' : 'dim'}`);
+    const line = (m) => [cell(String(m.orders.length), 'num'), cell(p(m.sales), 'num'), minus(m.fees), minus(m.shipAll), minus(m.tax),
+      ...(hasOther ? [cell(p(otherOf(m)), `num ${otherOf(m) < 0 ? 'pinkText' : 'dim'}`)] : [])];
+    $('incByMonthHead').replaceChildren(el('tr', {}, ...['Month', 'Orders', 'Sales', 'TikTok fees', 'Shipping fee', 'Tax & adj.', ...(hasOther ? ['Other'] : []), 'TikTok paid you', 'Of sales']
+      .map((t, i) => el('th', { class: i ? 'num' : '', text: t }))));
+    $('incByMonth').replaceChildren(...rows.map(({ k, s: m }) => el('tr', { class: 'clickRow', title: `Open ${monthTitle(k)}`, onclick: () => { INCOME.month = k; renderIncome(); } },
+      el('td', {}, el('b', { text: monthTitle(k) })), ...line(m),
+      el('td', { class: 'num' }, el('b', { class: m.settle < 0 ? 'pinkText' : 'okText', text: p(m.settle) }), el('span', { class: 'mBar' }, el('i', { style: `width:${Math.max(0, m.settle) / best * 100}%` }))),
+      cell(m.sales ? pct(m.settle, m.sales) : '—', 'num'))));
+    const t = incomeSummary('all');
+    const table = $('incByMonth').parentElement;
+    table.querySelector('tfoot')?.remove();
+    table.append(el('tfoot', {}, el('tr', {}, cell('All months'), ...line(t), cell(p(t.settle), 'num okText'), cell(t.sales ? pct(t.settle, t.sales) : '—', 'num'))));
+  }
   // Settlement per order day.
+  if (key === 'all') { $('incChart').replaceChildren(); } else {
   const [y, m] = key.split('-').map(Number);
   const days = new Date(y, m, 0).getDate();
   const perDay = Array.from({ length: days }, () => ({ settle: 0, flag: 0, orders: 0 }));
@@ -405,6 +556,7 @@ function renderIncome() {
   d.flag ? el('span', { class: 'dot' }) : null,
   el('div', { class: `bar${d.settle < 0 ? ' neg' : ''}`, style: `height:${d.settle ? Math.max(2, Math.abs(d.settle) / dayTop * 150) : 0}px` }),
   el('span', { class: 'd', text: String(i + 1) }))));
+  }
 
   // Tables.
   const who = (o) => { const b = INCOME.names[o.related || o.id]; return b ? `@${b.username}${b.name && b.name !== b.username ? ` · ${b.name}` : ''}` : '—'; };
@@ -417,8 +569,11 @@ function renderIncome() {
     if (list.length && total) table.append(el('tfoot', {}, el('tr', {}, ...total)));
   };
   const td = (text, cls) => el('td', { class: cls, text });
-  body('incRts', s.rtsList, (o) => [td(o.created), td(o.id, 'mono'), td(who(o)), td(p(o.settle), 'num pinkText')],
-    [td('Total'), td(''), td(plural(s.rtsList.length, 'order')), td(p(s.rts), 'num pinkText')]);
+  // Every RTS, also the ones TikTok did not charge (₱0).
+  const whoRts = (x) => { const named = who({ id: x.id }); const b = x.sheet; return named !== '—' || !b ? named : `@${b.username}${b.name && b.name !== b.username ? ` · ${b.name}` : ''}`; };
+  body('incRts', rtsRows, (x) => [td(x.created), td(x.id || '— no order no.', x.id ? 'mono' : 'dim'), td(`${whoRts(x)}${x.part ? ' · part returned' : ''}`),
+    x.loss ? td(p(x.loss), 'num pinkText') : td(`₱0 · ${x.note}`, 'num dim')],
+    [td('Total'), td(''), td(`${plural(rtsRows.length, 'order')}${rtsFree ? ` · ${rtsFree} not charged` : ''}`), td(p(s.rts), 'num pinkText')]);
   body('incTax', s.taxList, (o) => [td(o.created), td(o.reason || o.type), td(o.id, 'mono'), td(p(o.adj || o.settle), 'num pinkText')],
     [td('Total'), td(''), td(plural(s.taxList.length, 'item')), td(p(s.tax), 'num pinkText')]);
   body('incShip', s.shipList, (o) => [td(o.created), td(o.id, 'mono'), td(who(o)), td(p(o.ship), 'num pinkText'), td(p(o.settle), `num ${o.settle < 0 ? 'pinkText' : 'dim'}`)],
@@ -450,6 +605,24 @@ $('incFile').addEventListener('change', async (e) => { for (const f of e.target.
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', async (e) => { e.preventDefault(); drop.classList.remove('over'); for (const f of e.dataTransfer.files) await uploadIncome(f); });
 }
+// Refresh: buyer names read again from the daily tabs, and the dashboard updated. New TikTok numbers need a newer upload.
+$('incRefresh')?.addEventListener('click', async () => {
+  const btn = $('incRefresh');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  $('incStatus').className = 'dim tiny';
+  $('incStatus').textContent = 'Reading the buyer names from your daily tabs again…';
+  INCOME.data = null;
+  INCOME.namesDone = new Set();
+  INCOME.sheetRts = {};
+  try { await loadIncomeNames(INCOME.month); } finally {
+    btn.disabled = false;
+    renderIncome();
+    refreshDashWithIncome();
+    $('incStatus').className = 'tiny okText';
+    $('incStatus').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. For newer TikTok numbers, download a new report in Seller Center and upload it here.`;
+  }
+});
 $('incCopy').addEventListener('click', async () => {
   const text = incomeText(INCOME.month);
   try { await navigator.clipboard.writeText(text); } catch { /* blocked */ }

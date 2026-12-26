@@ -60,7 +60,46 @@
 
   /* ---------- license (Sale Version: same keys as the laptop app, checked on the phone) ---------- */
 
-  const LICENSE_SPKI = 'MCowBQYDK2VwAyEAW9/X0D4hjoyHI2BvTSsIYsoOjxjB6Q09Hp0FAm/NoXU=';
+  /* ---------- plans: Basic, Standard, Pro, Premium and the 7-day free trial ---------- */
+  // A key says its plan (p), last paid day (x, YYYY-MM-DD) and, if set, the TikTok usernames it is for (h).
+  const PLAN_LEVEL = { basic: 1, standard: 2, pro: 3, premium: 4, trial: 4 };
+  const PLAN_NAME = { basic: 'Basic', standard: 'Standard', pro: 'Pro', premium: 'Premium', trial: 'Free trial' };
+  const GRACE_DAYS = 3; // a paid plan keeps working 3 days after its last day; a trial does not
+  const dayText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dayNumber = (text) => { const [y, m, d] = String(text).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+  /** The license's state today: active, grace (after the last day), expired, or clock (the computer's date was moved back). */
+  function planState(lic, lastSeen) {
+    if (!lic) return { active: false, level: 0, status: 'none' };
+    const today = dayText(new Date());
+    const daysLeft = lic.expires ? dayNumber(lic.expires) - dayNumber(today) : 9999;
+    let status = daysLeft >= 0 ? 'active' : (lic.plan !== 'trial' && daysLeft >= -GRACE_DAYS ? 'grace' : 'expired');
+    if (lastSeen && dayNumber(today) < dayNumber(lastSeen) - 1) status = 'clock';
+    const on = status === 'active' || status === 'grace';
+    return {
+      active: true, id: lic.id, name: lic.name, plan: lic.plan, planName: PLAN_NAME[lic.plan], level: on ? PLAN_LEVEL[lic.plan] : 0,
+      expires: lic.expires, daysLeft, status, handles: lic.handles, trial: lic.plan === 'trial', updatesUntil: lic.expires,
+    };
+  }
+  /** Why the live cannot connect with this license, or '' when it can. */
+  function connectBlock(state, username) {
+    if (!state.active) return 'Activate your license in Settings → License to connect to a live. Demo mode works without one.';
+    if (state.status === 'clock') return 'This device\'s date looks wrong. Fix the date and time, then connect again.';
+    if (state.status === 'expired') return state.trial
+      ? 'Your 7-day free trial has ended. Choose a plan in Settings → License to keep going live. Demo mode still works.'
+      : `Your ${state.planName} plan ended on ${state.expires}. Renew in Settings → License to keep going live. Demo mode still works.`;
+    const who = String(username || '').replace(/^@+/, '').toLowerCase();
+    if (state.handles.length && !state.handles.includes(who)) return `This license is for @${state.handles.join(', @')}. Change the live account at the top, or ask for a key for @${who}.`;
+    return '';
+  }
+  /** The license inside a key: its plan, last day and usernames. */
+  function licenseFromData(data) {
+    const plan = String(data.p || '');
+    if (!PLAN_LEVEL[plan] || !/^\d{4}-\d{2}-\d{2}$/.test(String(data.x || ''))) return null;
+    const handles = String(data.h || '').split(',').map((h) => h.trim().replace(/^@+/, '').toLowerCase()).filter(Boolean);
+    return { id: String(data.id), name: String(data.n), issued: String(data.t), plan, expires: String(data.x), handles };
+  }
+
+  const LICENSE_SPKI = 'MCowBQYDK2VwAyEAtzRLva5aMiFsJIPdYLyz5AXRxWiGaT1OyPKUrS56NBk=';
   const LICENSE_STORE = 'livepin_phone_license';
   const b64urlBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4)), (c) => c.charCodeAt(0));
 
@@ -71,8 +110,7 @@
       const pub = await crypto.subtle.importKey('spki', b64urlBytes(LICENSE_SPKI.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')), { name: 'Ed25519' }, false, ['verify']);
       const ok = await crypto.subtle.verify({ name: 'Ed25519' }, pub, b64urlBytes(parts[2]), new TextEncoder().encode(parts[1]));
       if (!ok) return null;
-      const data = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1])));
-      return { id: String(data.id), name: String(data.n), issued: String(data.t), updatesUntil: String(data.u) };
+      return licenseFromData(JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1]))));
     } catch (err) {
       if (err?.name === 'NotSupportedError') throw new Error('This browser is too old to check the license. Update Chrome or Safari, then try again.');
       return null;
@@ -80,14 +118,21 @@
   }
 
   let license = null;
+  let lastSeen = '';
+  const saveLicense = () => { try { localStorage.setItem(LICENSE_STORE, JSON.stringify({ key: license?.key, lastSeen })); } catch { /* kept for this visit */ } };
   const licenseReady = OPTIONS.license ? (async () => {
     try {
-      const key = JSON.parse(localStorage.getItem(LICENSE_STORE) || 'null')?.key;
-      const found = key && await readLicenseKey(key);
-      license = found ? { ...found, key } : null;
+      const saved = JSON.parse(localStorage.getItem(LICENSE_STORE) || 'null');
+      const found = saved?.key && await readLicenseKey(saved.key);
+      license = found ? { ...found, key: saved.key } : null;
+      lastSeen = /^\d{4}-\d{2}-\d{2}$/.test(saved?.lastSeen || '') ? saved.lastSeen : '';
+      const today = dayText(new Date());
+      if (license && (!lastSeen || dayNumber(today) > dayNumber(lastSeen))) { lastSeen = today; saveLicense(); }
     } catch { license = null; }
   })() : Promise.resolve();
-  const publicLicense = () => (license ? { active: true, id: license.id, name: license.name, updatesUntil: license.updatesUntil } : { active: false });
+  // A copy without the license check (the seller's own) has every feature.
+  const publicLicense = () => (OPTIONS.license ? planState(license, lastSeen) : { active: true, level: 4, status: 'active', plan: 'premium', planName: 'Premium', handles: [] });
+  window.LIVEPIN_PLAN_LEVEL = () => publicLicense().level;
 
   if (OPTIONS.license) {
     routes['GET /api/license'] = async (req, res) => { await licenseReady; res.json(publicLicense()); };
@@ -97,12 +142,16 @@
       let found;
       try { found = await readLicenseKey(key); } catch (err) { return res.json({ ...publicLicense(), error: err.message }); }
       if (!found) return res.json({ ...publicLicense(), error: 'That license key is not valid. Copy the whole key, starting with LP1.' });
-      try { localStorage.setItem(LICENSE_STORE, JSON.stringify({ key, activated: new Date().toISOString() })); } catch { /* kept for this visit */ }
+      if (planState(found, lastSeen).status === 'expired') return res.json({ ...publicLicense(), error: `That key ended on ${found.expires}. Ask for this month's key.` });
       license = { ...found, key };
+      const today = dayText(new Date());
+      if (!lastSeen || dayNumber(today) > dayNumber(lastSeen)) lastSeen = today;
+      saveLicense();
       return res.json(publicLicense());
     };
     routes['GET /api/seller'] = (req, res) => res.json({
       supportContact: String(SELLER.supportContact || ''), feedback: SCRIPT_URL.test(String(SELLER.feedbackUrl || '').trim()), version: SELLER.version || '',
+      payTo: String(SELLER.payTo || ''), prices: SELLER.prices || null,
     });
     routes['POST /api/feedback'] = async (req, res) => {
       if (!SCRIPT_URL.test(String(SELLER.feedbackUrl || '').trim())) return res.json({ ok: false, error: 'not_set' });
@@ -137,7 +186,7 @@
 
   // Windows printing and the laptop's files live on the laptop only.
   routes['GET /api/printers'] = (req, res) => res.json({ printers: [] });
-  for (const p of ['printer-default', 'printer-paper', 'printer-status', 'live-log']) {
+  for (const p of ['printer-default', 'printer-paper', 'printer-status']) {
     routes[`GET /api/${p}`] = (req, res) => res.status(404).json({ error: 'Not available on the phone app.' });
   }
 
@@ -163,6 +212,48 @@
   let page = null;
   const send = (message) => page?.deliver(message);
 
+  /* ---------- live log, likes, shares and gifts: server.js's own code, kept in this phone's storage ---------- */
+
+  const FILE = 'livepin_file:';
+  const KEEP_FILES = 12; // The newest lives and live days kept on the phone, so its storage never fills up.
+  const phoneFiles = {
+    read: (name) => { const saved = localStorage.getItem(FILE + name); if (saved === null) throw new Error('No such file'); return JSON.parse(saved); },
+    write(name, text) {
+      const isNew = localStorage.getItem(FILE + name) === null;
+      localStorage.setItem(FILE + name, JSON.stringify({ at: Date.now(), text }));
+      if (!isNew) return;
+      const dir = name.slice(0, name.lastIndexOf('/'));
+      const old = phoneFiles.list(dir).sort().slice(0, -KEEP_FILES);
+      for (const file of old) localStorage.removeItem(`${FILE}${dir}/${file}`);
+    },
+    list: (dir) => Object.keys(localStorage).filter((k) => k.startsWith(`${FILE}${dir}/`)).map((k) => k.slice(FILE.length + dir.length + 1)),
+  };
+  const phoneFs = {
+    mkdirSync() {},
+    existsSync: () => true,
+    readdirSync: (dir) => phoneFiles.list(dir),
+    statSync: (name) => ({ mtimeMs: phoneFiles.read(name).at }),
+    readFileSync: (name) => phoneFiles.read(name).text,
+    writeFileSync: (name, text) => phoneFiles.write(name, text),
+    appendFileSync(name, text) {
+      let before = '';
+      try { before = phoneFiles.read(name).text; } catch { /* a new file */ }
+      phoneFiles.write(name, before + text);
+    },
+    promises: {
+      mkdir: async () => {},
+      // The laptop writes a .tmp file, then renames it. Here the text waits in memory until the rename.
+      writeFile: async (name, text) => { phoneFs.waiting = text; },
+      rename: async (from, to) => { phoneFiles.write(to, phoneFs.waiting); },
+    },
+  };
+  const live = typeof window.PHONE_LIVE === 'function' ? window.PHONE_LIVE({
+    app, fs: phoneFs, path: { join: (...parts) => parts.join('/') }, DATA_DIR: 'data', WebSocket: { OPEN: 1 }, tiktokUser,
+    page: { readyState: 1, send: (text) => page?.deliver(JSON.parse(text)) },
+    // Node's timers have unref(); clearInterval still accepts this one, because it reads as the timer's number.
+    setInterval: (fn, ms) => { const timer = setInterval(fn, ms); return { unref() {}, valueOf: () => timer }; },
+  }) : null;
+
   /* ---------- TikTok LIVE, straight from the phone through Euler Stream ---------- */
 
   const EULER_WS_URL = 'wss://ws.eulerstream.com';
@@ -173,6 +264,8 @@
 
   function setTikTok(state, error = null) {
     tiktok.status = { platform: 'tiktok', state, username: tiktok.username, error };
+    if (state === 'connected') live?.liveLogStart(tiktok.username);
+    else if (state === 'disconnected' || state === 'waiting') live?.liveLogEnd(error || 'disconnected');
     send({ type: 'status', ...tiktok.status });
   }
 
@@ -239,17 +332,35 @@
     if (kind === 'chat') {
       const message = commentText(data);
       if (!message) return;
+      live?.liveLogCount('chats');
+      live?.engageSeen(data.user);
+      if (live?.minerComment(message)) live.liveLogCount('miners');
       send({ type: 'chat', platform: 'tiktok', id: data.common?.msgId ? String(data.common.msgId) : newId(), ...tiktokUser(data.user), message });
     } else if (kind === 'roompin') {
       const chat = data.chatMessage;
       const message = commentText(chat);
       if (!message || Number(data.action) === 2) return;
+      live?.liveLogCount('pins');
       send({
         type: 'pin', platform: 'tiktok', id: String(data.pinId || chat.common?.msgId || newId()),
         msgId: chat.common?.msgId ? String(chat.common.msgId) : '', ...tiktokUser(chat.user), message,
       });
     } else if (kind === 'member' && data?.user) {
+      live?.liveLogCount('joins');
       send({ type: 'join', platform: 'tiktok', id: newId(), ...tiktokUser(data.user) });
+    } else if (kind.startsWith('roomuser')) {
+      const viewers = Number(data?.viewerCount ?? data?.total ?? data?.totalUser ?? 0);
+      if (viewers) live?.liveLogCount('viewers', viewers);
+    } else if (kind === 'like') {
+      const count = Number(data?.likeCount ?? data?.count) || 1;
+      live?.liveLogCount('likes', count);
+      live?.engageAdd(data, 0, count);
+      const total = Number(data?.totalLikeCount ?? data?.totalLikes ?? data?.total ?? 0);
+      if (total) live?.liveLogCount('likesTotal', total);
+    } else if (kind === 'gift') {
+      live?.engageGift(data);
+    } else if (kind === 'social' || kind === 'share') {
+      live?.engageSocial(data);
     } else if (kind === 'control' && isStreamEnd(data)) {
       if (OPTIONS.waitForLive && tiktok.wanted) { waitForLive(); return; }
       tiktok.wanted = false;
@@ -400,7 +511,7 @@
         tiktok.apiKey = String(message.apiKey ?? '').trim();
         if (!tiktok.username) return setTikTok('disconnected', 'Enter a TikTok username.');
         await licenseReady;
-        if (OPTIONS.license && !license) return setTikTok('disconnected', 'Activate your license in Settings → License to connect to a live. Demo mode works without one.');
+        if (OPTIONS.license) { const blocked = connectBlock(publicLicense(), tiktok.username); if (blocked) return setTikTok('disconnected', blocked); }
         tiktok.wanted = true;
         tiktok.retries = 0;
         openTikTok();
@@ -411,6 +522,8 @@
         setTikTok('disconnected');
         break;
       case 'fbConnect':
+        await licenseReady;
+        if (publicLicense().level < 4) return setFacebook('disconnected', 'Facebook live is in the Premium plan. See Settings → License.');
         stopFacebook();
         connectFacebook(String(message.videoId ?? '').trim(), String(message.token ?? '').trim());
         break;

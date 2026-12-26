@@ -221,8 +221,12 @@ const Label = (() => {
   function qrTarget(s, buyer) {
     // Screenshot Proof: the QR opens the picture of the live taken when this buyer was pinned.
     if (s.qrType === 'proof') {
-      if (buyer?.proofUrl) return { url: buyer.proofUrl, label: (s.qrLabel || 'PROOF').trim() };
-      return qrTarget({ ...s, qrType: 'fb_page', qrCustomUrl: '', qrLabel: '' });
+      // Proof stickers always say LIVE PROOF, never FB PAGE (also in the preview and if the screenshot link
+      // is not back yet / failed, when the QR falls back to the Page link).
+      const own = (s.qrLabel || '').trim();
+      const label = !own || /^fb\s*page$/i.test(own) ? 'LIVE PROOF' : own;
+      if (buyer?.proofUrl) return { url: buyer.proofUrl, label };
+      return { ...qrTarget({ ...s, qrType: 'fb_page', qrCustomUrl: '', qrLabel: '' }), label };
     }
     const host = (s.hostHandle || '').trim();
     const bare = host.replace(/^@+/, '');
@@ -483,7 +487,8 @@ const Label = (() => {
 
       ctx.fillStyle = rose;
       const payTag = !isFree && buyer.pf ? 'PF' : ''; // No COD tag: only PF orders get a tag.
-      const moneyLine = payTag ? `${payTag} ${money}` : money;
+      const kindTag = !isFree && buyer.kindTag ? buyer.kindTag : ''; // LOCK, GRAB or AUTO (mine has none)
+      const moneyLine = [payTag, money, kindTag].filter(Boolean).join(' ');
       fit(moneyLine, 900, 34, 24, columnWidth);
       ctx.fillText(moneyLine, cx, 120 * k, columnWidth);
 
@@ -561,30 +566,56 @@ const Label = (() => {
       ctx.fillStyle = rose;
       ctx.font = `900 ${Math.round(40 * k)}px ${FONT}`;
       const payTag50 = !isFree && buyer.pf ? 'PF' : ''; // No COD tag: only PF orders get a tag.
-      // Price stays centred; a small outlined PF tag sits just left of it (PF orders only).
+      const kindTag50 = !isFree && buyer.kindTag ? buyer.kindTag : ''; // LOCK, GRAB or AUTO (mine has none)
+      // Price stays centred; a small outlined PF tag sits just left of it (PF orders only) and a
+      // filled LOCK / GRAB / AUTO tag just right of it. The price shrinks when both would not fit.
       ctx.textAlign = 'center';
-      const priceW = ctx.measureText(money).width;
-      let tagW = 0;
-      let tagX = 0;
-      let push = 0;
-      if (payTag50) {
-        ctx.font = `800 ${Math.round(14 * k)}px ${FONT}`;
-        tagW = ctx.measureText(payTag50).width + 10 * k;
-        tagX = cx - priceW / 2 - 6 * k - tagW;
-        push = Math.max(0, 4 * k - tagX);
-        tagX += push;
-        ctx.font = `900 ${Math.round(40 * k)}px ${FONT}`;
+      const tagFont = `800 ${Math.round(14 * k)}px ${FONT}`;
+      ctx.font = tagFont;
+      const tagW = payTag50 ? ctx.measureText(payTag50).width + 10 * k : 0;
+      const kindFont = `900 ${Math.round(16 * k)}px ${FONT}`;
+      ctx.font = kindFont;
+      const kindW = kindTag50 ? ctx.measureText(kindTag50).width + 10 * k : 0;
+      const gap = 5 * k;
+      const room = split - 10 * k;
+      let pricePx = 40;
+      ctx.font = `900 ${Math.round(pricePx * k)}px ${FONT}`;
+      let priceW = ctx.measureText(money).width;
+      const sideW = () => (tagW ? tagW + gap : 0) + (kindW ? kindW + gap : 0);
+      while (pricePx > 24 && priceW + sideW() > room) {
+        pricePx -= 1;
+        ctx.font = `900 ${Math.round(pricePx * k)}px ${FONT}`;
+        priceW = ctx.measureText(money).width;
       }
+      // Keep the price centred when it fits; otherwise centre the whole row.
+      const left = cx - priceW / 2 - (tagW ? tagW + gap : 0);
+      const right = cx + priceW / 2 + (kindW ? kindW + gap : 0);
+      let push = 0;
+      if (left < 5 * k) push = 5 * k - left;
+      else if (right > split - 5 * k) push = split - 5 * k - right;
+      const tagX = cx + push - priceW / 2 - gap - tagW;
+      const kindX = cx + push + priceW / 2 + gap;
       ctx.fillStyle = rose;
       ctx.fillText(money, cx + push, py);
+      const tagH = Math.round(20 * k);
+      const tagMid = py - 15 * k * (pricePx / 40);
       if (payTag50) {
-        const tagH = Math.round(20 * k);
-        pill(ctx, tagX, py - 15 * k - tagH / 2, tagW, tagH, Math.round(5 * k), '#FFFFFF', rose, Math.max(1, 1.3 * k));
+        pill(ctx, tagX, tagMid - tagH / 2, tagW, tagH, Math.round(5 * k), '#FFFFFF', rose, Math.max(1, 1.3 * k));
         ctx.fillStyle = rose;
-        ctx.font = `800 ${Math.round(14 * k)}px ${FONT}`;
+        ctx.font = tagFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(payTag50, tagX + tagW / 2, py - 15 * k + 0.5 * k);
+        ctx.fillText(payTag50, tagX + tagW / 2, tagMid + 0.5 * k);
+        ctx.textBaseline = 'alphabetic';
+      }
+      if (kindTag50) {
+        const kindH = Math.round(23 * k);
+        pill(ctx, kindX, tagMid - kindH / 2, kindW, kindH, Math.round(5 * k), rose);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = kindFont;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(kindTag50, kindX + kindW / 2, tagMid + 0.5 * k);
         ctx.textBaseline = 'alphabetic';
       }
       // Long months would otherwise run off the edge of the label and into the divider.
@@ -612,26 +643,48 @@ const Label = (() => {
       ctx.textAlign = 'center';
       ctx.font = `900 ${Math.round(19 * k)}px ${FONT}`;
       ctx.fillText(s.hostHandle, qx, 50 * k, W - split - 12 * k);
+      // Which mine this is for the buyer on this live ("ITEM #4"). FREE items get none.
+      // Dec 24: on Live Proof stickers it takes the place of the LIVE PROOF words under the QR.
+      const mineTxt = !isFree && Number(buyer.mineNo) > 0 ? `ITEM #${Math.floor(Number(buyer.mineNo))}` : '';
+      const minePill = Boolean(mineTxt) && s.qrType === 'proof';
+      const pillTxt = minePill ? mineTxt : target.label;
       const qr = await qrImage(target.url, Math.round(160 * k));
       if (qr) {
         const size = Math.round(126 * k);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(qr, qx - size / 2, Math.round(64 * k), size, size);
         ctx.imageSmoothingEnabled = true;
+      }
+      // The item number still prints if the QR picture could not load.
+      if (qr || minePill) {
         const h = Math.round(27 * k);
         const y = Math.round(201 * k);
         // A long label (such as "SCAN MINED ITEM") widens the pill up to the column, then the text shrinks to fit.
         let px = 18;
         ctx.font = `800 ${Math.round(px * k)}px ${FONT}`;
         const maxW = Math.round(W - split - 12 * k);
-        const w = Math.max(Math.round(104 * k), Math.min(maxW, Math.round(ctx.measureText(target.label).width + 20 * k)));
-        while (px > 8 && ctx.measureText(target.label).width > w - 12 * k) {
+        const w = Math.max(Math.round(104 * k), Math.min(maxW, Math.round(ctx.measureText(pillTxt).width + 20 * k)));
+        while (px > 8 && ctx.measureText(pillTxt).width > w - 12 * k) {
           px -= 1;
           ctx.font = `800 ${Math.round(px * k)}px ${FONT}`;
         }
         pill(ctx, qx - w / 2, y, w, h, h / 2, rose);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(target.label, qx, y + h * 0.7);
+        ctx.fillText(pillTxt, qx, y + h * 0.7);
+      }
+      // Other QR types keep their own label under the QR, so there the number stays a small tag in the top-right corner.
+      if (mineTxt && !minePill) {
+        ctx.font = `900 ${Math.round(18 * k)}px ${FONT}`;
+        const h = Math.round(23 * k);
+        const w = Math.round(ctx.measureText(mineTxt).width + 14 * k);
+        const x = Math.round(W - 7 * k - w);
+        const y = Math.round(7 * k);
+        pill(ctx, x, y, w, h, Math.round(6 * k), rose);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mineTxt, x + w / 2, y + h / 2 + 0.5 * k);
+        ctx.textBaseline = 'alphabetic';
       }
     }
     ctx.restore();

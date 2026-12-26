@@ -2,21 +2,173 @@
 // Sale Version only: license, first-run setup guide, help videos, Simple / Full view and buyer feedback.
 // Runs after app.js and uses its helpers ($, $$, S, toast, saveSettings, closeModals, sendToServer, ledger).
 
-/* ---------- license ---------- */
+/* ---------- license and plans ---------- */
+// The plan in the license key decides which tools open: Basic < Standard < Pro < Premium (the free trial = Premium).
+// A locked tool shows its plan on a small tag, and clicking it opens the plans and prices.
 
-let licenseInfo = { active: false };
+let licenseInfo = { active: false, level: 0, status: 'none' };
+const PLANS = [
+  { id: 'basic', name: 'Basic', level: 1, price: 399, what: 'Live sticker printer', items: ['TikTok LIVE comments, pin and auto-print', 'Sticker design, QR and PF tag', 'Niimbot and Windows printers', 'Phone, tablet and iPad app'] },
+  { id: 'standard', name: 'Standard', level: 2, price: 699, what: 'Google Sheet and invoices', items: ['Everything in Basic', 'Printed buyers to the Google Sheet', 'JJ and RTS alerts with voice', 'Live pin dashboard and invoices', 'Shipping labels with username'] },
+  { id: 'pro', name: 'Pro', level: 3, price: 1199, what: 'Money, bales and reminders', items: ['Everything in Standard', 'Live Dashboard and net income', 'TikTok income report', 'Bale Profit Calculator and Bale report', 'Remind and Send invoices to all', 'Screenshot proof QR'] },
+  { id: 'premium', name: 'Premium', level: 4, price: 1799, what: 'Trends and reports', items: ['Everything in Pro', 'Live Stats, Trends and the Sales and Live Report'] },
+];
+const planByLevel = (level) => PLANS.find((p) => p.level === level);
+// Which tools need which plan (1 Basic, 2 Standard, 3 Pro, 4 Premium).
+const FEATURE_LEVEL = { sheet: 2, alerts: 2, invoices: 2, shipping: 2, sheetView: 2, dashboard: 3, bales: 3, income: 3, remind: 3, proof: 3, facebook: 4, trends: 4 };
+const GATES = [
+  ['#sheetViewBtn', 'sheetView'], ['#buyersInvoice, #buyersPaidCo, #ledgerInvoice, #ledgerPaidCo, #buyersBody', 'invoices'],
+  ['#shipDrop, #shipFile', 'shipping'], ['#dashBtn', 'dashboard'], ['#baleBtn, #hpBtn', 'bales'], ['#incomeOpen, #toShipOpen', 'income'],
+  ['#invAllOpen, #dashInvAll, .buyerList a.chipBtn', 'remind'], ['[data-set="qrType"][data-value="proof"], #proofBtn, #proofPickBtn', 'proof'],
+  ['#trendBtn', 'trends'], ['[data-set="platform"][data-value="facebook"]', 'facebook'],
+];
+const planPeso = (n) => `₱${Number(n).toLocaleString("en-PH")}`;
+function planLevel() { return Number(licenseInfo.level) || 0; }
+/** Whether the plan opens this tool. Used by app.js too. */
+function planAllows(feature) { return planLevel() >= (FEATURE_LEVEL[feature] || 1); }
+window.planAllows = planAllows;
+
+function planWord() {
+  const st = licenseInfo;
+  if (!st.active) return 'Not activated. Demo mode works; going live needs a license key. Ask for a 7-day free trial.';
+  const left = st.daysLeft === 0 ? 'last day today' : `${st.daysLeft + 1} days left`; // today counts
+  if (st.status === 'clock') return `${st.planName} · this device's date looks wrong, so the plan is paused. Fix the date and time.`;
+  if (st.status === 'expired') return `${st.planName} ended on ${st.expires}. Demo mode only until you ${st.trial ? 'choose a plan' : 'renew'}.`;
+  if (st.status === 'grace') return `${st.planName} ended on ${st.expires}. ${GRACE_LEFT()} to renew before going live stops.`;
+  return `${st.planName}${st.trial ? ' (every Premium tool)' : ''} · ${st.name} · until ${st.expires} (${left})${st.handles?.length ? ` · for @${st.handles.join(', @')}` : ''} · ID ${st.id}`;
+}
+const GRACE_LEFT = () => { const d = 3 + Number(licenseInfo.daysLeft); return d <= 0 ? 'Today is the last day' : `${d + 1} days left`; };
 
 function renderLicense() {
+  const st = licenseInfo;
+  const warn = !st.active || st.status !== 'active' || (st.trial ? st.daysLeft <= 2 : st.daysLeft <= 3);
   for (const node of $$('.licenseStatus')) {
-    node.textContent = licenseInfo.active
-      ? `Licensed to ${licenseInfo.name} · ID ${licenseInfo.id} · updates until ${licenseInfo.updatesUntil}`
-      : 'Not activated. Demo mode works; connecting to a live needs a license key.';
-    node.className = `tiny licenseStatus ${licenseInfo.active ? 'okText' : 'amberText'}`;
+    node.textContent = planWord();
+    node.className = `tiny licenseStatus ${warn ? (st.status === 'active' ? 'amberText' : 'pinkText') : 'okText'}`;
   }
   for (const box of $$('.licenseBox')) {
     const msg = box.querySelector('.licenseMsg');
-    if (msg && licenseInfo.active && !msg.dataset.error) msg.textContent = `✓ Licensed to ${licenseInfo.name}`;
+    if (msg && st.active && !msg.dataset.error) msg.textContent = `✓ ${st.planName} · ${st.name}`;
+    if (!box.querySelector('.plansOpen')) {
+      box.append(el('button', { type: 'button', class: 'chipBtn amber plansOpen', onclick: openPlans }, 'Plans and prices'));
+    }
   }
+  renderPlanBar();
+  markLocks();
+}
+
+/** A thin bar at the top during a trial, near the end of a plan, or after it ended. */
+function renderPlanBar() {
+  let bar = $('planBar');
+  if (!bar) {
+    bar = el('button', { id: 'planBar', type: 'button', class: 'planBar', onclick: openPlans });
+    document.body.prepend(bar);
+  }
+  const st = licenseInfo;
+  let text = '';
+  let cls = 'amber';
+  if (!st.active) text = '';
+  else if (st.status === 'expired' || st.status === 'clock') { text = `${planWord()} Tap to see the plans.`; cls = 'pink'; }
+  else if (st.status === 'grace') { text = `${planWord()} Tap to see how to pay.`; cls = 'pink'; }
+  else if (st.trial) text = `Free trial: ${st.daysLeft === 0 ? 'last day today' : `${st.daysLeft + 1} days left`}. Every Premium tool is open. Tap to see the plans.`;
+  else if (st.daysLeft <= 3) text = `Your ${st.planName} plan ends on ${st.expires}. Tap to see how to renew.`;
+  bar.hidden = !text;
+  bar.textContent = text;
+  bar.className = `planBar ${cls}`;
+}
+
+/** A small plan tag on each locked tool. */
+function markLocks() {
+  // The shipping labels are in the To Ship check, which needs Pro. A plan without it keeps them on the live page.
+  const labels = $$('.card.shipping')[0], inside = planAllows('income');
+  if (labels && inside !== Boolean(labels.closest('#toShipModal'))) {
+    labels.classList.toggle('adv', !inside);
+    if (inside) $('toShipModal').querySelector('.sheetBody').append(labels); else $$('.buyersBoard')[0].before(labels);
+  }
+  for (const [selector, feature] of GATES) {
+    const need = FEATURE_LEVEL[feature];
+    for (const node of $$(selector)) {
+      const locked = planLevel() < need;
+      node.classList.toggle('planLocked', locked);
+      if (locked) node.dataset.plan = planByLevel(need).name;
+      else delete node.dataset.plan;
+    }
+  }
+}
+
+function lockedFeature(target) {
+  for (const [selector, feature] of GATES) {
+    if (target.closest?.(selector) && !planAllows(feature)) return feature;
+  }
+  return '';
+}
+// Clicks (and dropped files) on a locked tool open the plans instead.
+for (const type of ['click', 'drop']) {
+  document.addEventListener(type, (event) => {
+    const feature = lockedFeature(event.target);
+    if (!feature) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openPlans(feature);
+  }, true);
+}
+// Lists drawn later (buyer boxes, Remind links) get their tags too.
+new MutationObserver(() => { clearTimeout(markLocks.t); markLocks.t = setTimeout(markLocks, 200); }).observe(document.body, { childList: true, subtree: true });
+
+const FEATURE_TEXT = {
+  sheet: 'Writing printed buyers to the Google Sheet', alerts: 'JJ and RTS alerts', invoices: 'The live pin dashboard and invoices', shipping: 'Shipping labels with username',
+  sheetView: 'The Google Sheet window', dashboard: 'The Live Dashboard', bales: 'The Bale Profit Calculator', income: 'The TikTok income report',
+  remind: 'Remind and Send invoices to all', proof: 'Screenshot proof QR', facebook: 'Facebook live', trends: 'Live Trends and reports',
+};
+function openPlans(feature) {
+  closeModals();
+  let modal = $('plansModal');
+  if (!modal) {
+    modal = el('div', { class: 'modal', id: 'plansModal' },
+      el('div', { class: 'sheet wide', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'plansTitle' },
+        el('div', { class: 'sheetHead' }, el('span', { class: 'roundIcon' }, '💳'),
+          el('div', {}, el('h2', { id: 'plansTitle', text: 'Plans and prices' }), el('div', { class: 'dim tiny', id: 'plansSub' })),
+          el('button', { class: 'close', 'data-close': '', 'aria-label': 'Close' }, '✕')),
+        el('div', { class: 'sheetBody' }, el('div', { class: 'planGrid', id: 'planGrid' }), el('p', { class: 'tiny', id: 'plansHow' }))));
+    document.body.append(modal);
+  }
+  const prices = sellerInfo.prices || {};
+  const st = licenseInfo;
+  const need = feature && typeof feature === 'string' ? FEATURE_LEVEL[feature] : 0;
+  $('plansSub').textContent = need
+    ? `${FEATURE_TEXT[feature]} is in ${planByLevel(need).name} and up. ${st.active ? `Your plan now: ${st.planName}${st.status === 'expired' ? ' (ended)' : ''}.` : 'You have no plan yet.'}`
+    : `Monthly plans. Each plan has everything in the plan before it. Your plan now: ${st.active ? `${st.planName} (${planWord().split(' · ')[0] === st.planName ? `until ${st.expires}` : planWord()})` : 'none (Demo mode)'}.`;
+  $('planGrid').replaceChildren(...PLANS.map((p) => {
+    const price = Number(prices[p.id]) || p.price;
+    const mine = st.active && st.status !== 'expired' && !st.trial && st.plan === p.id;
+    return el('div', { class: `planCard ${mine ? 'mine' : ''} ${need && p.level === need ? 'needed' : ''}` },
+      el('b', { class: 'planName', text: p.name }), el('span', { class: 'dim tiny', text: p.what }),
+      el('div', { class: 'planPrice' }, el("b", { text: planPeso(price) }), el('span', { class: 'dim tiny', text: ' / month' })),
+      el('span', { class: 'dim tiny', text: `${planPeso(price * 10)} a year (2 months free)` }),
+      el('ul', {}, ...p.items.map((t) => el('li', { text: t }))),
+      mine ? el('span', { class: 'tag green', text: 'Your plan' }) : null);
+  }));
+  const contact = sellerInfo.supportContact ? ` Message ${sellerInfo.supportContact}` : ' Message the seller who gave you the app';
+  $('plansHow').textContent = `How to get a plan:${contact} with your shop name, TikTok username and the plan you want${sellerInfo.payTo ? `, then pay by ${sellerInfo.payTo}` : ''}. You get a license key: paste it in Settings → License → Activate. `
+    + 'New shops can ask for a 7-day free trial with every Premium tool. When a plan ends, the app goes to Demo mode: your settings, JJ and RTS lists and Google Sheet stay.';
+  modal.hidden = false;
+}
+
+/** Once a day near the end: a reminder that the trial or the plan is ending. */
+function remindPlanEnd() {
+  const st = licenseInfo;
+  if (!st.active) return;
+  const today = new Date().toDateString();
+  if (S.planNoteDay === today) return;
+  let title = '';
+  if (st.status === 'grace') title = `Your ${st.planName} plan has ended`;
+  else if (st.status === 'expired') title = st.trial ? 'Your free trial has ended' : `Your ${st.planName} plan has ended`;
+  else if (st.trial && st.daysLeft <= 2) title = st.daysLeft === 0 ? 'Last day of your free trial' : `Free trial: ${st.daysLeft + 1} days left`;
+  else if (!st.trial && st.daysLeft <= 3) title = `Your ${st.planName} plan ends on ${st.expires}`;
+  if (!title) return;
+  S.planNoteDay = today;
+  saveSettings();
+  toast(title, 'Tap the bar at the top to see the plans and how to pay.', 'info', 10000);
 }
 
 async function loadLicense() {
@@ -24,7 +176,9 @@ async function loadLicense() {
     licenseInfo = await (await fetch('/api/license')).json();
   } catch { /* The app is not reachable; the live button shows that. */ }
   renderLicense();
+  remindPlanEnd();
 }
+setInterval(loadLicense, 30 * 60000); // a plan that ends while the app is open
 
 for (const box of $$('.licenseBox')) {
   const input = box.querySelector('.licenseInput');
@@ -47,7 +201,7 @@ for (const box of $$('.licenseBox')) {
       }
       licenseInfo = result;
       input.value = '';
-      toast('License activated', `Thank you, ${result.name}!`, 'success');
+      toast('License activated', `${result.planName} until ${result.expires}. Thank you, ${result.name}!`, 'success');
       renderLicense();
     } catch {
       msg.textContent = window.PHONE_APP ? 'Could not check the key. Try again.' : 'Could not reach the laptop app. Make sure its window is still open.';
@@ -123,7 +277,7 @@ applyViewMode();
 
 /* ---------- feedback and support contact ---------- */
 
-let sellerInfo = { supportContact: '', feedback: false, version: '' };
+let sellerInfo = { supportContact: '', feedback: false, version: '', payTo: '', prices: null };
 fetch('/api/seller').then((r) => r.json()).then((info) => {
   sellerInfo = info;
   if (info.supportContact && $('helpContact')) {

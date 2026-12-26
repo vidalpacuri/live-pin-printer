@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playball&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261225here">
   <!-- App version: icon in the app window, taskbar and home screen -->
   <link rel="icon" href="app-icons/app-icon.ico" sizes="any">
   <link rel="icon" type="image/png" href="app-icons/app-icon-192.png">
@@ -41,6 +41,8 @@
       <button class="hbtn icon" id="helpBtn" title="Help, videos and manual" aria-label="Help, videos and manual"><i data-lucide="circle-play"></i></button>
       <button class="hbtn" id="dashBtn" title="Live Dashboard: totals from the daily tab"><i data-lucide="layout-dashboard"></i>Dashboard</button>
       <button class="hbtn" id="baleBtn" title="Bale Profit Calculator: earnings per bale and TikTok fees"><i data-lucide="package"></i>Bales</button>
+      <button class="hbtn" id="hpBtn" title="Handpick: capital, stock and sales of every HP item"><i data-lucide="shirt"></i>Handpick</button>
+      <button class="hbtn" id="trendBtn" title="Live Trends: viewers, comments and miners per live, best hours and days"><i data-lucide="trending-up"></i>Trends</button>
       <button class="hbtn" id="sheetViewBtn" title="Open your Google Sheet and edit it here"><i data-lucide="sheet"></i>Sheet</button>
       <button class="hbtn" id="proofBtn" hidden><i data-lucide="camera"></i><span id="proofText">Proof</span></button>
       <button class="hbtn icon" id="settingsBtn" title="Settings" aria-label="Settings"><i data-lucide="settings"></i></button>
@@ -62,6 +64,7 @@
           <div class="row wrap">
             <span class="eyebrow">📌 <span>PINNED BUYER FROM <span id="platformWord">TIKTOK LIVE</span>:</span></span>
             <span class="tag cyan" id="buyerStatus">WAITING</span>
+            <span class="tag amber" id="mineNoTag" hidden title="Which mine this is for this buyer on this live (FREE, JJ, RTS and CANCELLED not counted)"></span>
             <button class="chipBtn pink adv" id="pasteBtn"><i data-lucide="clipboard"></i>Auto-Detect / Paste (Ctrl+V)</button>
           </div>
           <button class="chipBtn cyan self" id="previewBtn"><i data-lucide="eye"></i>Preview label</button>
@@ -78,6 +81,8 @@
                 <div class="bigName" id="buyerName"></div>
                 <div class="micro" id="handleMicro">TIKTOK @USERNAME</div>
                 <div class="bigHandle" id="buyerHandle"></div>
+                <div class="buyerMined" id="buyerMined"></div>
+                <div class="buyerEng" id="buyerEng"></div>
                 <button class="chipBtn self" id="editBuyerBtn"><i data-lucide="pencil"></i>Edit</button>
               </div>
               <form id="buyerEdit" class="editForm" hidden>
@@ -89,6 +94,15 @@
               <div class="pinned"><span>Pinned Comment:</span><q id="buyerComment"></q></div>
             </div>
             <div class="buyerRight">
+              <div class="apMini" aria-label="Auto-print settings">
+                <div class="apHead"><span class="apTitle"><i data-lucide="zap"></i>AUTO-PRINT</span><button class="chipBtn" data-toggle="autoPrint"><i data-lucide="zap"></i>Auto-Print: <span data-onoff="autoPrint"></span></button></div>
+                <div class="modes apModes">
+                  <button data-set="autoPrintMode" data-value="preview_confirm" title="Checks alignment first"><b>Verify Preview</b><span>Check first</span></button>
+                  <button data-set="autoPrintMode" data-value="countdown_3s" title="Preview with timer"><b>3s Countdown</b><span>With timer</span></button>
+                  <button data-set="autoPrintMode" data-value="instant" title="Direct hardware print"><b>Instant Print</b><span>Print on PIN</span></button>
+                </div>
+                <div class="apHead" style="margin-top:8px;gap:8px;flex-wrap:nowrap"><span class="dim tiny" style="min-width:0">Pins "A1 PF" (Auto Lock + PF) by itself.</span><button class="chipBtn" data-toggle="autoPin" style="flex:none"><i data-lucide="pin"></i>Auto-pin: <span data-onoff="autoPin"></span></button></div>
+              </div>
               <div class="row wrap end adv" id="quickPrices"></div>
               <div class="qty"><span>QTY:</span><button id="qtyDown" aria-label="Fewer">-</button><b id="qtyValue">1</b><button id="qtyUp" aria-label="More">+</button></div>
               <button class="printBtn" id="printBtn"><span class="ico"><i data-lucide="printer"></i></span><span id="printBtnText"></span></button>
@@ -116,20 +130,44 @@
             <button class="chipBtn quiet icon" id="clearFeedBtn" title="Clear comments" aria-label="Clear comments"><i data-lucide="trash-2"></i></button>
           </div>
         </div>
+        <div class="liveStats" id="liveStats" hidden aria-live="off"></div>
         <div class="filterRow row between wrap">
           <div class="row">
             <button class="filter" data-filter="all">All (<span id="allCount">0</span>)</button>
             <button class="filter" data-filter="mine">🔥 Mine Only (<span id="mineCount">0</span>)</button>
+            <button class="filter topBtn" id="topBtn" type="button" aria-expanded="false" aria-controls="topPanel" title="Top miners, taps and shares of this live">🏆 Top 10</button>
           </div>
           <span class="tiny cyanText">💡 Click PIN next to a buyer to print a Niimbot label</span>
         </div>
         <!-- Sale Version: no Facebook "Read from screen" (id="readScreenBtn") here; it needs the live screen panel. -->
+        <div class="topPanel" id="topPanel" hidden>
+          <div class="hereRow"><button class="filter" id="hereBtn" type="button" aria-pressed="false" title="Show only viewers who joined, commented, tapped, shared or gifted in the last 5 minutes. Click again to show everyone."><i class="hereDot on"></i> Active now (<span id="hereCount">0</span>)</button><small>Green = active in the last 5 min. 12m = last active 12 min ago. TikTok does not say who left.</small></div>
+          <div class="topGiftBox" id="topGiftBox" hidden><h3>🎁 TOP GIFTS</h3><ol id="topGifts"></ol></div>
+          <div><h3>🔥 TOP MINERS</h3><ol id="topMined"></ol></div>
+          <div><h3>❤ TOP TAPS</h3><ol id="topTaps"></ol></div>
+          <div><h3>↗ TOP SHARES</h3><ol id="topShares"></ol></div>
+        </div>
+        <div class="mannRow" id="mannRow" title="Only viewers with this many taps and shares may mine. Turn it ON while that item is offered and OFF after. Anyone below gets a warning before the pin. 0 = not required.">
+          <button class="mannBtn" id="mannBtn" type="button" aria-pressed="false"><span>❤ TAP/SHARE CONTRI<small>Turn on for mannequin item</small></span> <b id="mannState">OFF</b></button>
+          <button class="mannBtn ayuda" id="ayudaBtn" type="button" aria-pressed="false" title="While ON, every new PIN is FREE: ₱0, FREE on the sticker, MOP = FREE in the sheet. Turn it OFF before the next paid item."><span>🎁 FREE<small>Turn on for free items</small></span> <b id="ayudaState">OFF</b></button>
+          <span class="ayudaNote" id="ayudaNote" hidden>🎁 Every new PIN is FREE (₱0). Turn OFF after.</span>
+          <label>❤ taps <input id="mannTaps" type="number" min="0" step="500" inputmode="numeric"></label>
+          <label>↗ shares <input id="mannShares" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label class="freeMin" title="Items a buyer must have mined on this live before getting a free item. 1 = any mined item, 0 = not required.">🎁 FREE needs <input id="freeMin" type="number" min="0" step="1" inputmode="numeric"> mined</label>
+          <span class="mannNote" id="mannNote" hidden>Checks every PIN.</span>
+        </div>
         <div class="liveError" id="liveError" hidden>
           <span id="liveErrorText"></span>
           <button class="chipBtn amber" id="liveRetry"><i data-lucide="refresh-cw"></i>Try Again</button>
         </div>
         <pre class="debug" id="debugLog" hidden></pre>
-        <ul class="feed" id="feed"></ul>
+        <div class="feedWrap" id="feedWrap">
+          <ul class="feed" id="feed"></ul>
+          <div class="feedNew" id="feedNew" hidden>
+            <div class="feedNewHead"><b>⬇ NEW COMMENTS (<span id="feedNewCount">0</span>)</b><small>The list stays still under your mouse.</small></div>
+            <ul class="feed" id="feedNewList"></ul>
+          </div>
+        </div>
         <div class="feedEmpty" id="feedEmpty">
           <p>No comments yet.</p>
           <button class="chipBtn cyan" id="sampleBtn"><i data-lucide="plus"></i>Add Sample Comment</button>
@@ -142,31 +180,6 @@
       </section>
     </div>
 
-    <!-- Shipping labels -->
-    <section class="card shipping adv">
-      <div class="row between wrap">
-        <div class="row"><i data-lucide="package" class="cyanText"></i><div><h2>SHIPPING LABELS WITH USERNAME</h2><div class="dim tiny">Adds the buyer's TikTok username to each A6 label, using the Order ID in your sheet. Works with J&amp;T Express labels from TikTok Seller Center; other couriers are left unchanged and flagged.</div></div></div>
-        <div class="row" id="shipActions" hidden>
-          <button class="chipBtn quiet" id="shipClear">Clear</button>
-          <button class="chipBtn" id="shipSave"><i data-lucide="download"></i>Save PDF</button>
-          <button class="blueBtn" id="shipPrint"><i data-lucide="printer"></i><span id="shipPrintText">Print</span></button>
-        </div>
-      </div>
-      <div class="row wrap rollPick"><span class="tag pink">100×150 mm only</span><span class="dim tiny">Shipping labels print only on your 100×150 shipping-label printer, after the print preview checks the paper and the printer.</span></div>
-      <label class="dropZone" id="shipDrop">
-        <i data-lucide="upload"></i>
-        <span><b>Click to choose, or drop the shipping label PDFs here</b></span>
-        <span class="dim tiny">Downloaded from Seller Center. They stay on this laptop.</span>
-        <input type="file" id="shipFile" accept="application/pdf,.pdf" multiple hidden>
-      </label>
-      <p class="tiny" id="shipStatus" role="status"></p>
-      <div class="row wrap shipPickRow" id="shipPickRow" hidden><span class="dim tiny" id="shipPickText"></span><button type="button" class="chipBtn quiet" id="shipAll">Tick all</button><button type="button" class="chipBtn quiet" id="shipNone">Untick all</button></div>
-      <div class="shipBody" id="shipBody" hidden>
-        <ul class="shipList" id="shipList"></ul>
-        <div class="shipPreview"><canvas id="shipCanvas" aria-label="Shipping label preview"></canvas></div>
-      </div>
-    </section>
-
     <!-- JJ miners -->
 
 
@@ -176,16 +189,23 @@
     <!-- Live pin dashboard: everyone who mined -->
     <section class="card buyersBoard">
       <div class="buyersHead row between wrap">
-        <div class="row"><i data-lucide="users" class="cyanText"></i><h2>LIVE PIN DASHBOARD</h2><span class="count" id="buyersCount">0</span><span class="dim tiny">buyers who mined</span></div>
+        <div class="row"><i data-lucide="users" class="cyanText"></i><h2>LIVE PIN DASHBOARD</h2><span class="count" id="buyersCount">0</span><span class="dim tiny">buyers who mined. Click a box to filter, or a buyer to make the invoice.</span></div>
         <div class="buyersTools">
-          <span class="tag amber"><i data-lucide="trending-up"></i>Total: <b id="buyersTotal"></b> <small id="buyersItems"></small></span>
           <input type="search" id="buyersSearch" placeholder="Search buyer" autocomplete="off" spellcheck="false">
-          <select id="buyersSort" aria-label="Sort buyers"><option value="amount">Biggest total first</option><option value="items">Most items first</option><option value="name">Name A to Z</option></select>
+          <select id="buyersSort" aria-label="Sort buyers"><option value="amount">Biggest total first</option><option value="items">Most items first</option><option value="likes">Most taps first</option><option value="shares">Most shares first</option><option value="name">Name A to Z</option></select>
           <select id="buyersTab" aria-label="Daily tab"></select>
           <button class="chipBtn cyan" id="buyersReload" title="Read the daily tab again"><i data-lucide="refresh-cw"></i>Reload</button>
           <button class="chipBtn amber" id="buyersInvoice" title="Make an invoice to send to a buyer"><i data-lucide="receipt"></i>Invoice</button>
           <button class="chipBtn" id="buyersPaidCo" title="Buyers who already paid but have not checked out yet"><i data-lucide="shopping-cart"></i>Paid, Not CO</button>
         </div>
+      </div>
+      <div class="buyersSum">
+        <div class="bsBox total" role="button" tabindex="0" data-bfilter="sales" title="Click to show only buyers with sales. Sold items only: JJ, RTS and CANCELLED are not counted (see the JJ / CANCELLED box)"><span><i data-lucide="trending-up"></i>TOTAL SALES</span><b id="buyersTotal"></b><small id="buyersAllSub"></small><small class="bsHint">Everything sold, paid or not</small><small id="buyersItems" hidden></small></div>
+        <div class="bsBox co" role="button" tabindex="0" data-bfilter="co" title="Click to show only these buyers. Buyers with an order number (checked out), COD included"><span><i data-lucide="shopping-bag"></i>CHECKED OUT</span><b id="buyersCo">₱0</b><small id="buyersCoSub"></small><small class="bsHint">Already has an order number</small></div>
+        <div class="bsBox paid" role="button" tabindex="0" data-bfilter="paid" title="Click to show only these buyers. Really paid: PAID = YES and MOP is not COD"><span><i data-lucide="badge-check"></i>PAID</span><b id="buyersPaidN">₱0</b><small id="buyersPaidSub"></small><small class="bsHint">Money you already received</small></div>
+        <div class="bsBox cod" role="button" tabindex="0" data-bfilter="cod" title="Click to show only these buyers. Checked out as COD and not in the TikTok settlement yet. Upload a new TikTok report (Income Report) and the settled orders turn PAID by ORDER ID."><span><i data-lucide="truck"></i>COD PENDING (NOT SETTLED YET)</span><b id="buyersCod">₱0</b><small id="buyersCodSub"></small><small class="bsHint">Ordered, TikTok has not paid you yet</small></div>
+        <div class="bsBox notco" role="button" tabindex="0" data-bfilter="notco" title="Click to show only these buyers. Mined but not checked out yet (no order number, PAID empty), less any part payment"><span><i data-lucide="clock"></i>UNPAID (NOT CHECKED OUT)</span><b id="buyersNotCo">₱0</b><small id="buyersNotCoSub"></small><small class="bsHint">Mined, but no order yet</small></div>
+        <div class="bsBox lost" role="button" tabindex="0" data-bfilter="lost" title="Click to show only these buyers. Mined but JJ, CANCELLED or RTS: amount = the price of those items, never received"><span><i data-lucide="ban"></i>JJ / CANCELLED</span><b id="buyersLost">₱0</b><small id="buyersLostSub"></small><small class="bsHint">Lost sales, not in the total</small></div>
       </div>
       <p class="dim tiny buyersStatus" id="buyersStatus"></p>
       <div class="buyersWrap"><div class="buyersGrid" id="buyersBody"></div></div>
@@ -194,7 +214,7 @@
     <!-- Ledger -->
     <section class="card ledger adv">
       <div class="ledgerHead row between wrap">
-        <div class="row"><i data-lucide="history" class="cyanText"></i><h2>PRINTED STICKERS LEDGER</h2><span class="count" id="ledgerCount">0</span></div>
+        <div class="row"><i data-lucide="history" class="cyanText"></i><h2>PRINTED STICKERS LEDGER</h2><span class="count" id="ledgerCount">0</span><span class="dim tiny">every sticker this app printed</span></div>
         <div class="row">
           <span class="tag amber"><i data-lucide="trending-up"></i>Total: <b id="ledgerTotal"></b> <small id="ledgerLabels"></small></span>
           <button class="chipBtn amber" id="ledgerInvoice" title="Make an invoice to send to a buyer"><i data-lucide="receipt"></i>Invoice</button>
@@ -220,7 +240,7 @@
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
       <div class="sheetHead warm">
         <span class="roundIcon"><i data-lucide="eye"></i></span>
-        <div><h2 id="pvTitle">CHECK LABEL PREVIEW &amp; ALIGNMENT <span class="tag amber activeSizeRoll"></span></h2><div class="dim tiny">Confirm label details and alignment before sending to your Niimbot printer</div></div>
+        <div><h2 id="pvTitle">CHECK LABEL PREVIEW &amp; ALIGNMENT <span class="tag amber activeSizeRoll"></span></h2><div class="dim tiny">Check how the sticker looks before it prints.</div></div>
         <button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <div class="sheetBody">
@@ -232,6 +252,7 @@
           <label class="check"><input type="checkbox" id="pvThermal"> Show as printed (black &amp; white)</label>
           <div class="row"><button class="chipBtn" id="pvPng"><i data-lucide="download"></i>PNG</button><button class="chipBtn" id="pvCopy"><i data-lucide="copy"></i>Copy</button></div>
         </div>
+        <div id="pvWatch" role="alert" hidden style="background:#d11a2a;color:#fff;font-weight:800;font-size:18px;text-align:center;border-radius:10px;padding:8px 12px;margin:0 0 8px"></div>
         <canvas id="pvCanvas" aria-label="Label preview"></canvas>
         <div class="pvFields">
           <label>TikTok Name (Nickname): <input id="pvName"></label>
@@ -250,7 +271,7 @@
         </div>
       </div>
       <div class="sheetFoot">
-        <div class="tiny"><b class="okText" id="pvReady"></b> <span class="dim" id="pvSummary"></span></div>
+        <div class="tiny"><b class="okText" id="pvReady"></b> <span class="dim" id="pvSummary"></span> <b id="pvMineNo" hidden title="Which mine this is for this buyer on this live" style="margin-left:6px;background:#f59e0b;color:#111;border-radius:999px;padding:2px 10px;font-size:15px"></b></div>
         <div class="row">
           <button class="chipBtn big" data-close>Cancel (Esc)</button>
           <button class="printBtn compact" id="pvConfirm"><span id="pvConfirmText"></span></button>
@@ -262,7 +283,7 @@
   <!-- Manual buyer modal -->
   <div class="modal" id="manualModal" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="plus"></i></span><div><h2 id="mTitle">Add Buyer Manually</h2></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="plus"></i></span><div><h2 id="mTitle">Add Buyer Manually</h2><div class="dim tiny">Use this when a buyer's comment did not show in the list.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <form class="sheetBody" id="manualForm">
         <label>Quick Auto-Detect from Copied Comment
           <textarea id="mPaste" rows="2" placeholder="Paste the copied TikTok comment here"></textarea>
@@ -336,7 +357,7 @@
             </label>
             <div class="row wrap"><button type="button" class="chipBtn cyan licenseBtn"><i data-lucide="key-round"></i>Activate</button><span class="tiny licenseMsg"></span></div>
           </div>
-          <p class="dim tiny para">No key yet? Skip this and try everything in Demo mode first. Connecting to a real live needs the key.</p>
+          <p class="dim tiny para">No key yet? Ask the seller for a 7-day free trial key: every Premium tool is open during the trial. Or skip this and try Demo mode first. Going live needs a key.</p>
         </section>
         <section class="setBlock">
           <h3 class="amberText">2. YOUR TIKTOK ACCOUNT</h3>
@@ -402,30 +423,47 @@
   </div>
 
   <!-- Live Dashboard modal -->
+  <!-- Pending COD: when TikTok settles, delivery by area, estimated delivery for a buyer (codsettle.js) -->
+  <div class="modal" id="codSetModal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="codSetTitle">
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="truck"></i></span><div><h2 id="codSetTitle">Pending COD · When TikTok settles</h2><div class="dim tiny">COD orders TikTok has not paid you for yet, and when the money should come. Open it to know when to download the next TikTok report. Addresses stay on this laptop.</div></div><button class="close backBtn" data-close aria-label="Back to the dashboard"><i data-lucide="arrow-left"></i>Back</button></div>
+      <div class="sheetBody">
+        <section class="incCard" id="codSetCard"><div class="row between wrap"><h3>PENDING COD</h3><span class="row"><button type="button" class="chipBtn cyan" id="codSetCheck" title="Read the daily tabs of the last 45 days again"><i data-lucide="refresh-cw"></i>Check pending COD</button><button type="button" class="chipBtn" id="codSetCopy"><i data-lucide="copy"></i>Copy report</button><button type="button" class="chipBtn" id="codSetExport"><i data-lucide="download"></i>Export to Excel</button></span></div>
+          <p class="dim tiny">Checked-out COD orders (last 45 days) not in your uploaded TikTok reports yet, with the day TikTok should settle each one. Tells you when to extract the next report, and which buyers should be receiving their parcel (watch them for RTS).</p>
+          <p class="dim tiny" id="codSetStatus"></p><div class="vstack" id="codSetBody"></div></section>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="incomeModal" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="incTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="file-spreadsheet"></i></span><div><h2 id="incTitle">TikTok Income Report</h2><div class="dim tiny">From the file you download in Seller Center → Finance → Income → Export. It stays on this laptop; the Google Sheet is not changed.</div></div><button class="close backBtn" data-close aria-label="Back to the dashboard"><i data-lucide="arrow-left"></i>Back</button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="file-spreadsheet"></i></span><div><h2 id="incTitle">TikTok Income Report</h2><div class="dim tiny">How much TikTok really paid you after fees, shipping and returns. Open it each time TikTok pays you, and upload the newest report. The file stays on this laptop.</div></div><button class="close backBtn" data-close aria-label="Back to the dashboard"><i data-lucide="arrow-left"></i>Back</button></div>
       <div class="sheetBody">
         <div class="incTop">
-          <button type="button" class="incDrop" id="incDrop"><i data-lucide="upload"></i><span><b>Upload the income report</b><span class="dim tiny">Drop the .xlsx or .csv here, or click to choose it. Nothing is counted twice.</span></span></button>
+          <label class="incAcctPick" style="display:flex;flex-direction:column;gap:4px;align-self:center" title="The TikTok account this file comes from (a file name with MAIN, SECOND or THIRD picks it by itself)"><span class="tiny"><b>Account</b></span><select id="incAccount"><option value="">Pick first…</option><option value="MAIN">Main</option><option value="SECOND">Second</option><option value="THIRD">Third</option></select></label>
+          <button type="button" class="incDrop" id="incDrop"><i data-lucide="upload"></i><span><b>Upload the income report</b><span class="dim tiny">Seller Center → Finance → Income → Export. Drop the file here or click. Nothing is counted twice.</span></span></button>
           <input type="file" id="incFile" accept=".xlsx,.csv" multiple hidden>
           <div class="incUploadInfo"><p id="incStatus" class="tiny"></p><p id="incUploads" class="dim tiny"></p></div>
         </div>
         <div class="incEmpty" id="incEmpty"><i data-lucide="file-up"></i><b>No report yet</b><span class="dim">Upload the income report from Seller Center to see your settlement, TikTok fees, extra shipping, RTS loss and tax.</span></div>
         <div class="vstack incBody" id="incBody" hidden>
-          <div class="row between wrap incBar"><div class="incMonths" id="incMonths" role="tablist" aria-label="Month"></div>
-            <span class="row"><button type="button" class="chipBtn" id="incCopy"><i data-lucide="copy"></i>Copy report</button><button type="button" class="chipBtn" id="incClear"><i data-lucide="trash-2"></i><span>Remove uploaded data</span></button></span></div>
+          <div class="row between wrap incBar"><div class="vstack"><div class="incMonths" id="incMonths" role="tablist" aria-label="Month"></div><div class="incMonths" id="incAccts" role="tablist" aria-label="Account"></div></div>
+            <span class="row"><button type="button" class="chipBtn cyan" id="incRefresh" title="Read the buyer names again and update the dashboard"><i data-lucide="refresh-cw"></i>Refresh</button><button type="button" class="chipBtn" id="incCopy"><i data-lucide="copy"></i>Copy report</button><button type="button" class="chipBtn" id="incClear"><i data-lucide="trash-2"></i><span>Remove uploaded data</span></button></span></div>
           <select id="incMonth" hidden aria-hidden="true"></select>
+          <p class="incSummary" id="incSummary"></p>
           <div class="incHero" id="incHero"></div>
+          <section class="incCard" id="incAcctCard" hidden><h3>BY ACCOUNT</h3><p class="dim tiny">Each TikTok account on its own for this month, and all together.</p><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Account</th><th class="num">Orders</th><th class="num">Sales</th><th class="num">TikTok fees</th><th class="num">Extra shipping</th><th class="num">RTS</th><th class="num">Tax</th><th class="num">TikTok paid you</th></tr></thead><tbody id="incByAcct"></tbody></table></div></section>
+          <section class="incCard" id="incMonthsCard" hidden><h3>MONTH BY MONTH</h3><p class="dim tiny">Every month of the uploaded reports, newest first. Sales − TikTok fees − shipping fee − tax = what TikTok paid you. Sales leave out cancelled and returned orders; RTS losses show as shipping fee (see RTS LOSS below). Click a month to open it.</p>
+            <div class="dashTableWrap"><table class="dashTable incTable incMonthTable"><thead id="incByMonthHead"></thead><tbody id="incByMonth"></tbody></table></div></section>
           <div class="incTwo">
             <section class="incCard"><h3>WHERE THE SALES WENT</h3><p class="dim tiny">From the items sold to what TikTok paid you.</p><div id="incFlow"></div></section>
             <section class="incCard"><h3>TIKTOK FEES</h3><p class="dim tiny" id="incFeeNote"></p><div id="incFees"></div></section>
           </div>
-          <section class="incCard"><h3>LOSSES TO WATCH</h3><div class="incLoss" id="incLoss"></div></section>
-          <section class="incCard"><h3>SETTLEMENT BY ORDER DAY</h3><p class="dim tiny">What TikTok paid for the orders of each day. Days with an RTS or extra shipping are marked.</p><div class="incChart" id="incChart"></div></section>
+          <section class="incCard"><h3>LOSSES TO WATCH</h3><p class="dim tiny">Extra charges that make your payout smaller.</p><div class="incLoss" id="incLoss"></div></section>
+          <section class="incCard" id="incDayCard"><h3>SETTLEMENT BY ORDER DAY</h3><p class="dim tiny">What TikTok paid for the orders of each day. Days with an RTS or extra shipping are marked.</p><div class="incChart" id="incChart"></div></section>
           <div class="incTwo">
-            <section class="incCard"><h3>RTS LOSS</h3><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Order date</th><th>Order ID</th><th>Buyer</th><th class="num">Loss</th></tr></thead><tbody id="incRts"></tbody></table></div></section>
-            <section class="incCard"><h3>TAX &amp; ADJUSTMENTS</h3><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Date</th><th>Type</th><th>ID</th><th class="num">Amount</th></tr></thead><tbody id="incTax"></tbody></table></div></section>
+            <section class="incCard"><h3>RTS LOSS</h3><p class="dim tiny">Returned parcels, and what TikTok charged you for each.</p><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Order date</th><th>Order ID</th><th>Buyer</th><th class="num">Loss</th></tr></thead><tbody id="incRts"></tbody></table></div></section>
+            <section class="incCard"><h3>TAX &amp; ADJUSTMENTS</h3><p class="dim tiny">Tax and small corrections TikTok made to your payout.</p><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Date</th><th>Type</th><th>ID</th><th class="num">Amount</th></tr></thead><tbody id="incTax"></tbody></table></div></section>
           </div>
           <section class="incCard"><h3>EXTRA SHIPPING</h3><p class="dim tiny">The part of the shipping fee TikTok charged you (Seller shipping fee), order by order.</p><div class="dashTableWrap"><table class="dashTable incTable"><thead><tr><th>Order date</th><th>Order ID</th><th>Buyer</th><th class="num">Charge</th><th class="num">Order settled at</th></tr></thead><tbody id="incShip"></tbody></table></div></section>
           <p class="dim tiny" id="incNote"></p>
@@ -434,24 +472,97 @@
     </div>
   </div>
 
+  <!-- Trends: every logged live, best hours and days for viewers and miners -->
+  <div class="modal" id="trendModal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="trendTitle">
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="trending-up"></i></span><div><h2 id="trendTitle">Live Trends</h2><div class="dim tiny">Which lives, hours and days get the most viewers and miners. Open it when you plan your next live.</div></div><button class="close backBtn" data-close aria-label="Back to the live page"><i data-lucide="arrow-left"></i>Back</button></div>
+      <div class="sheetBody">
+        <div class="row between wrap"><span class="dim tiny" id="trendStatus"></span><button type="button" class="chipBtn" id="trendRefresh"><i data-lucide="refresh-cw"></i>Refresh</button></div>
+        <section class="vstack trReportBox" id="trendReport"></section>
+        <div id="trendBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- To Ship orders: Order IDs into the sheet, and a check of each checkout amount -->
+  <div class="modal" id="toShipModal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="toShipTitle">
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="package-check"></i></span><div><h2 id="toShipTitle">To Ship check</h2><div class="dim tiny">Checks if each buyer checked out the right amount on TikTok, and puts their Order ID in your sheet for you. The shipping labels are at the bottom.</div></div><button class="close backBtn" data-close aria-label="Back to the dashboard"><i data-lucide="arrow-left"></i>Back</button></div>
+      <div class="sheetBody vstack">
+        <div class="vstack" id="needsCheck" aria-live="polite"></div>
+        <div class="row wrap"><span title="Click a question to see the answer here"><b>Quick answers</b> <span class="dim tiny">Click a question. Read from your sheet, nothing is changed.</span></span><span class="row wrap" id="quickAsk" role="group" aria-label="Quick answers"></span></div>
+        <div class="vstack" id="quickAnswer" aria-live="polite" hidden></div>
+        <div class="row wrap">
+          <label style="display:flex;flex-direction:column;gap:4px" title="The TikTok account this file comes from (a file name with MAIN, SECOND or THIRD picks it by itself)"><span class="tiny"><b>Account</b></span><select id="toShipAccount"><option value="">Pick first…</option><option value="MAIN">Main</option><option value="SECOND">Second</option><option value="THIRD">Third</option></select></label>
+          <button type="button" class="incDrop" id="toShipDrop" style="flex:1"><i data-lucide="upload"></i><span><b>Upload the To Ship or Shipped export</b><span class="dim tiny">Seller Center → Orders → To ship or Shipped → Export. Drop the file here or click. Saved on this laptop until you upload a new one for the same account.</span></span></button>
+        </div>
+        <p class="tsHow"><b>How to use:</b> upload the orders file from Seller Center. If the buyer and amount match, the Order ID goes in your sheet by itself, with COD in MOP and YES in DONE CO. If they paid by GCash and the GCASH tab has the full payment, GCASH and PAID go in too. If a buyer checked out with another account, the app reads the message on the order, or your note on the USERNAME cell in the sheet, to know who mined. Then open the pink and yellow lines below, because those need checking. After you fix something in the sheet, click Check again and the app fills in what is right now. What is wrong is also put as a note on the buyer's ORDER ID cell in the sheet. Lines that say "Nothing to do" are fine.</p>
+        <div class="row wrap" id="toShipSaved"></div>
+        <input type="file" id="toShipFile" accept=".xlsx,.csv" multiple hidden>
+        <p id="toShipStatus" class="tiny dim"></p>
+        <div class="row between wrap" id="toShipBar" hidden>
+          <span class="row wrap"><button type="button" class="chipBtn cyan" id="toShipSave" hidden><i data-lucide="save"></i><span>Put the Order IDs in the sheet</span></button></span>
+          <span class="row"><button type="button" class="chipBtn" id="toShipAgain"><i data-lucide="refresh-cw"></i>Check again</button><button type="button" class="chipBtn" id="toShipCopy"><i data-lucide="copy"></i>Copy report</button></span>
+        </div>
+        <div class="vstack" id="toShipBody"></div>
+        <div class="vstack" id="toShipPending"></div>
+        <p class="dim tiny">Amounts are the item prices before TikTok discounts, without shipping. Items marked PAID (not COD) are not counted. The sheet is filled only right after you upload a file, or when you click Check again or the button. Only blank ORDER ID cells are filled, and notes you typed yourself are never changed.</p>
+        <!-- Shipping labels: the last step, after the check -->
+        <section class="card shipping">
+          <div class="row between wrap">
+            <div class="row"><i data-lucide="package" class="cyanText"></i><div><h2>SHIPPING LABELS WITH USERNAME</h2><div class="dim tiny">Adds the buyer's TikTok username to each A6 label, using the Order ID in your sheet. Works with J&amp;T Express labels from TikTok Seller Center; other couriers are left unchanged and flagged.</div></div></div>
+            <div class="row" id="shipActions" hidden>
+              <button class="chipBtn quiet" id="shipClear">Clear</button>
+              <button class="chipBtn" id="shipRefresh" title="Reads your sheet again. The names you typed and the ticks stay."><i data-lucide="refresh-cw"></i>Refresh usernames</button>
+              <button class="chipBtn" id="shipSave"><i data-lucide="download"></i>Save PDF</button>
+              <button class="blueBtn" id="shipPrint"><i data-lucide="printer"></i><span id="shipPrintText">Print</span></button>
+            </div>
+          </div>
+          <div class="row wrap rollPick"><span class="tag pink">100×150 mm only</span><span class="dim tiny">Shipping labels print only on your 100×150 shipping-label printer, after the print preview checks the paper and the printer.</span></div>
+          <label class="dropZone" id="shipDrop">
+            <i data-lucide="upload"></i>
+            <span><b>Click to choose, or drop the shipping label PDFs here</b></span>
+            <span class="dim tiny">When the check above is right, arrange the shipping in Seller Center and download the labels there. They stay on this laptop.</span>
+            <input type="file" id="shipFile" accept="application/pdf,.pdf" multiple hidden>
+          </label>
+          <p class="tiny" id="shipStatus" role="status"></p>
+          <div class="row wrap shipPickRow" id="shipPickRow" hidden><span class="dim tiny" id="shipPickText"></span><button type="button" class="chipBtn quiet" id="shipAll">Tick all</button><button type="button" class="chipBtn quiet" id="shipNone">Untick all</button></div>
+          <div class="shipBody" id="shipBody" hidden>
+            <ul class="shipList" id="shipList"></ul>
+            <div class="shipPreview"><canvas id="shipCanvas" aria-label="Shipping label preview"></canvas></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="dashModal" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dashTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="layout-dashboard"></i></span><div><h2 id="dashTitle">Live Dashboard</h2><div class="dim tiny" id="dashSub">Computed from the daily tab of your Google Sheet. Edit PAID, ORDER ID or MOP in the sheet and the dashboard follows.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="layout-dashboard"></i></span><div><h2 id="dashTitle">Live Dashboard</h2><div class="dim tiny" id="dashSub">Your sales, unpaid buyers and net income for one live. Open it after each live. It follows what you type in the Google Sheet.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody">
         <div class="row between wrap">
           <span class="row wrap"><span class="seg"><button type="button" data-dashview="day" class="active">This live day</button><button type="button" data-dashview="month">This month</button></span>
           <label class="row" id="dashTabWrap" style="flex-direction:row;align-items:center;gap:8px;white-space:nowrap">Daily tab <select id="dashTab"></select></label></span>
-          <span class="row"><span class="dim tiny" id="dashStatus"></span><button type="button" class="chipBtn amber" id="incomeOpen" title="Upload the income report from TikTok Seller Center: RTS, extra shipping, tax"><i data-lucide="file-spreadsheet"></i>TikTok report</button><button type="button" class="chipBtn" id="dashRefresh"><i data-lucide="refresh-cw"></i>Refresh</button></span>
+          <span class="row"><span class="dim tiny" id="dashStatus"></span><button type="button" class="chipBtn amber" id="incomeOpen" title="Upload the income report from TikTok Seller Center: RTS, extra shipping, tax"><i data-lucide="file-spreadsheet"></i>TikTok report</button><button type="button" class="chipBtn amber" id="codSetOpen" title="Pending COD: when TikTok settles, where each parcel is, estimated delivery"><i data-lucide="truck"></i>Pending COD</button><button type="button" class="chipBtn cyan" id="toShipOpen" title="Upload the To Ship export: fill the Order IDs and check each checkout amount"><i data-lucide="package-check"></i>To Ship check</button><button type="button" class="chipBtn" id="dashRefresh"><i data-lucide="refresh-cw"></i>Refresh</button></span>
         </div>
         <div class="dashGrid" id="dashTiles"></div>
         <div class="dashBar" id="dashBar"></div>
         <div class="row wrap dashLegend" id="dashLegend"></div>
         <div class="row wrap"><span class="dim tiny">Paid by:</span><span class="row wrap" id="dashMop"></span></div>
-        <div class="twoCol">
-          <div class="vstack"><h3>UNPAID: NOT CHECKED OUT YET</h3><ul class="dashed dashList" id="dashUnpaid"></ul></div>
-          <div class="vstack"><h3>CHECKED OUT, WAITING FOR PAYMENT</h3><ul class="dashed dashList" id="dashWaiting"></ul>
-            <h3>JJ (MINED, NOT CHECKED OUT)</h3><ul class="dashed dashList" id="dashJj"></ul></div>
+        <div class="buyerGrid">
+          <section class="buyerPanel bpGreen"><header><div><h3>Paid, not checked out</h3><span class="dim tiny">They paid first (PF) but have no order yet. Remind them to check out.</span></div><span class="bpSum" id="dashPaidNoCoSum"></span></header><ul class="buyerList" id="dashPaidNoCo"></ul></section>
+          <section class="buyerPanel bpAmber"><header><div><h3>Unpaid, not checked out</h3><span class="dim tiny">They mined but have not ordered. Remind them to check out and pay.</span></div><span class="row" style="gap:6px;flex:none"><span class="bpSum" id="dashUnpaidSum"></span><button type="button" class="chipBtn sm amber" id="dashInvAll" title="Invoice every unpaid buyer, one by one"><i data-lucide="send"></i>Invoice all</button></span></header><ul class="buyerList" id="dashUnpaid"></ul></section>
+          <section class="buyerPanel bpCyan"><header><div><h3>Checked out, waiting for payment</h3><span class="dim tiny">They ordered. The money has not come in yet.</span></div><span class="bpSum" id="dashWaitingSum"></span></header><ul class="buyerList" id="dashWaiting"></ul></section>
+          <section class="buyerPanel bpRed"><header><div><h3>JJ · mined, not checked out</h3><span class="dim tiny">They mined but never checked out. Lost sales.</span></div><span class="bpSum" id="dashJjSum"></span></header><ul class="buyerList" id="dashJj"></ul></section>
         </div>
+        <details class="remindEdit"><summary>Edit reminder messages</summary>
+          <div class="remindEditBody">
+            <label>Paid, not checked out (PF)<textarea id="remindPf" rows="3" spellcheck="false"></textarea></label>
+            <label>Unpaid, not checked out<textarea id="remindCod" rows="3" spellcheck="false"></textarea></label>
+            <span class="dim tiny">Use {username}, {items} and {amount}. Remind copies the message and opens the buyer's TikTok profile: tap Message, paste, send.</span>
+            <button type="button" class="chipBtn quiet" id="remindReset">Reset to the default messages</button>
+          </div>
+        </details>
         <div class="vstack" id="dashDays" hidden>
           <h3>BY LIVE DAY</h3>
           <div class="dashTableWrap"><table class="dashTable"><thead><tr><th>Date</th><th>Items</th><th>Collected</th><th>Unpaid / waiting</th><th>JJ</th><th>Net income</th><th></th></tr></thead><tbody id="dashDayRows"></tbody></table></div>
@@ -461,76 +572,48 @@
     </div>
   </div>
 
-  <!-- Invoice modal -->
-  <!-- Quick invoice: opened from a LIVE PIN DASHBOARD box, one buyer, ready to copy -->
+  <!-- The invoice window: opened from a LIVE PIN DASHBOARD box, the Invoice buttons and the Live Dashboard -->
   <div class="modal" id="quickInvModal" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="qiTitle">
       <div class="sheetHead"><span class="roundIcon"><i data-lucide="receipt"></i></span><div><h2 id="qiTitle">Invoice</h2><div class="dim tiny" id="qiSub"></div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody">
+        <input id="qiSearch" class="qiSearch" type="search" spellcheck="false" autocomplete="off" placeholder="Search a buyer: username or name" aria-label="Search a buyer">
+        <div class="qiHits" id="qiHits" hidden></div>
+        <div class="qiOne" id="qiOne">
         <div class="qiStats" id="qiStats"></div>
         <textarea id="qiText" rows="13" spellcheck="false" aria-label="Invoice text (you can edit it before copying)"></textarea>
-        <label class="qiCheck"><input type="checkbox" id="qiEarlier"> Add unpaid items from earlier lives (last 14 days)</label>
+        <div class="qiPfRow"><label class="qiCheck"><input type="checkbox" id="qiPf"> PF (Payment First): less</label><span class="qiPfAmt">&#8369;<input type="number" id="qiPfLess" min="0" step="1" inputmode="numeric" aria-label="PF less per item"></span><span class="dim tiny">per item</span></div>
+        <div class="qiPfMode" id="qiPfMode" hidden><label><input type="radio" name="qiPfMode" value="all"> All PF</label><label><input type="radio" name="qiPfMode" value="mix"> May COD at PF</label></div>
+        <div class="qiPfItems" id="qiPfItems" hidden></div>
+        <label class="qiCheck"><input type="checkbox" id="qiBoth"> Show both amounts to the buyer (PF and COD)</label>
+        </div>
+        <label class="qiCheck"><input type="checkbox" id="qiEarlier"> Add unpaid items from earlier lives (this month and last month)</label>
+        <div class="qiFees" id="qiFees" hidden></div>
         <p class="dim tiny" id="qiNote"></p>
-      </div>
-      <div class="sheetFoot qiFoot"><button class="chipBtn" id="qiMore" title="The full invoice tool: other tabs, whole month, downpayment box">More options</button><button class="chipBtn amber qiCopy" id="qiCopy"><i data-lucide="copy"></i>Copy Invoice</button></div>
-    </div>
-  </div>
-
-  <div class="modal" id="invoiceModal" hidden>
-    <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="invTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="receipt"></i></span><div><h2 id="invTitle">Invoice: Items Mined</h2><div class="dim tiny" id="invSub">From the daily tab of your Google Sheet. Copy and send to the buyer.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
-      <div class="sheetBody">
-        <label>Items from
-          <select id="invSource">
-            <option value="sheet" selected>Google Sheet daily tab (recommended)</option>
-            <option value="ledger">Printed Stickers Ledger (this app)</option>
-          </select>
-        </label>
-        <div class="row wrap" id="invTabWrap">
-          <label style="flex:1">Daily tab
-            <select id="invTab"></select>
-          </label>
-          <button type="button" class="chipBtn icon" id="invTabRefresh" title="Read the daily tab again" aria-label="Read the daily tab again"><i data-lucide="refresh-cw"></i></button>
-        </div>
-        <p class="dim tiny" id="invSheetStatus"></p>
-        <label id="invPeriodWrap" hidden>Period
-          <select id="invPeriod">
-            <option value="24h" selected>Last 24 hours (tonight's live)</option>
-            <option value="today">This live day only</option>
-            <option value="all">Everything in the ledger</option>
-          </select>
-        </label>
-        <div class="row wrap">
-          <label class="row"><input type="checkbox" id="invUnpaid"> <span>Include unpaid items from earlier lives (from the sheet)</span></label>
-          <button type="button" class="chipBtn icon" id="invUnpaidRefresh" title="Read the sheet again" aria-label="Read the sheet again"><i data-lucide="refresh-cw"></i></button>
-        </div>
-        <p class="dim tiny" id="invUnpaidStatus"></p>
-        <label>Search buyer
-          <input id="invSearch" type="search" spellcheck="false" autocomplete="off" placeholder="Type the username or name, such as cenebu">
-        </label>
-        <label><span>Buyer (<span id="invCount">0 buyers</span>), A to Z</span>
-          <select id="invBuyer"></select>
-        </label>
-        <label><span>Downpayment (DP) already paid (<span class="cur">₱</span>)</span>
-          <input id="invDp" type="number" min="0" step="1" placeholder="0">
-        </label>
-        <p class="dim tiny" id="invDpHint"></p>
-        <p class="dim tiny" id="invEmpty" hidden>No printed stickers in this period.</p>
-        <label>Invoice (you can edit before copying)
-          <textarea id="invText" rows="12" spellcheck="false"></textarea>
-        </label>
-        <div class="sheetFoot flat">
-          <button type="button" class="chipBtn big" id="invCopyAll"><i data-lucide="copy"></i>Copy All Buyers</button>
-          <button type="button" class="chipBtn big amber" id="invCopy"><i data-lucide="clipboard-copy"></i>Copy Invoice</button>
+        <div class="qiMoreBox" id="qiMoreBox" hidden>
+          <div><b>Live day</b><span class="dim tiny">The live to bill.</span></div>
+          <div class="qiDays" id="qiDays"></div>
+          <div><b>Items from</b><span class="dim tiny">The sheet is best. Printed stickers = only what this app printed, without who paid.</span></div>
+          <span class="seg" id="qiFrom"><button type="button" data-from="sheet">Google Sheet</button><button type="button" data-from="stickers">Printed stickers</button></span>
+          <div class="qiPay" id="qiPay"><div><b>Payment received</b><span class="dim tiny" id="invDpHint"></span></div><span class="qiPfAmt"><span class="cur">&#8369;</span><input type="number" id="invDp" min="0" step="1" inputmode="numeric" aria-label="Payment received"></span></div>
+          <label class="qiCheck"><input type="checkbox" id="qiProof"> Add the proof photo links to the invoice</label>
+          <div><b>All buyers</b><span class="dim tiny">Everyone who still has something to pay.</span></div>
+          <div class="row wrap"><button type="button" class="chipBtn cyan" id="invAllOpen" title="Every buyer with a balance, one by one: copy the invoice and open their TikTok"><i data-lucide="send"></i>Send to all</button><button type="button" class="chipBtn" id="invCopyAll" title="Copy the invoices of everyone with a balance"><i data-lucide="copy"></i>Copy All Buyers</button><button type="button" class="chipBtn" id="qiPaidCo" title="Buyers who already paid but have not checked out yet"><i data-lucide="shopping-cart"></i>Paid, Not CO</button></div>
+          <div class="invAll" id="invAllWrap" hidden>
+            <div class="row between wrap"><b id="invAllHead">Everyone with a balance</b><button type="button" class="chipBtn sm quiet" id="invAllClose">Close the list</button></div>
+            <ul class="buyerList" id="invAllList"></ul>
+            <span class="dim tiny">Send copies that buyer's invoice and opens their TikTok profile: tap Message, paste, send, then go to the next one.</span>
+          </div>
         </div>
       </div>
+      <div class="sheetFoot qiFoot"><span class="row" style="gap:8px"><button class="chipBtn" id="qiMore" aria-expanded="false" title="Another live day, a payment typed by hand, all buyers">More options</button><button class="chipBtn" id="qiRefresh" title="Read the daily tab again for the latest items and payments"><i data-lucide="refresh-cw"></i>Refresh</button></span><button class="chipBtn amber qiCopy" id="qiCopy"><i data-lucide="copy"></i><span id="qiCopyText">Copy Invoice</span></button></div>
     </div>
   </div>
 
   <!-- Paid, not checked out yet modal -->
   <div class="modal" id="paidCoModal" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="paidCoTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="shopping-cart"></i></span><div><h2 id="paidCoTitle">Paid, Not Checked Out Yet</h2><div class="dim tiny">From the daily tabs of your Google Sheet: buyers with PAID = YES but no order number yet. Copy and send a checkout reminder.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="shopping-cart"></i></span><div><h2 id="paidCoTitle">Paid, Not Checked Out Yet</h2><div class="dim tiny">Buyers who already paid but have no order number yet. Copy the message and remind them to check out.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody">
         <div class="row wrap">
           <p class="dim tiny" id="paidCoStatus" style="flex:1;margin:0"></p>
@@ -561,10 +644,10 @@
   <!-- Bales modal: the Bale Profit Calculator -->
   <div class="modal" id="baleModal" hidden>
     <div class="sheet baleSheet" role="dialog" aria-modal="true" aria-labelledby="baleTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="package"></i></span><div><h2 id="baleTitle">Bale Profit Calculator</h2><div class="dim tiny">See your total earnings per bale if you sell the remaining pieces at one price, then check single items piece by piece with TikTok Shop fees.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="package"></i></span><div><h2 id="baleTitle">Bale Profit Calculator</h2><div class="dim tiny">How much each bale has earned, and what price to sell the rest at. Open it before you price a bale.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody">
         <div class="row between wrap">
-          <span class="seg"><button type="button" data-baletab="dash" class="active">My bales</button><button type="button" data-baletab="report">Bale report</button><button type="button" data-baletab="calc">Calculator</button><button type="button" data-baletab="fees">TikTok fee table</button><button type="button" data-baletab="list">Bale list</button></span>
+          <span class="seg"><button type="button" data-baletab="dash" class="active">My bales</button><button type="button" data-baletab="report">Bale report</button><button type="button" data-baletab="prices">Best prices</button><button type="button" data-baletab="calc">Calculator</button><button type="button" data-baletab="fees">TikTok fee table</button><button type="button" data-baletab="list">Bale list</button></span>
           <button type="button" class="chipBtn amber" id="blGsBtn"><i data-lucide="refresh-cw"></i>Update from Google Sheet</button>
         </div>
         <span class="dim tiny" id="blGsNote">Starting stock and capital come from BALE SETTINGS, paid sales from OVERALL (the one source of truth for sales). The numbers are read again each time this window opens. The sheet must be shared as anyone with the link can view.</span>
@@ -573,7 +656,7 @@
           <div class="row between wrap baleTop">
             <div class="vstack" style="gap:3px;max-width:520px">
               <h3 id="blHead">MY BALES</h3>
-              <span class="dim tiny">Items left, earned and sold amounts come from the OVERALL tab of your LIVE SELLING SALES workbook, counting paid items only. Update OVERALL and the numbers follow. Choose COD, PF or a mix for the pieces left. TikTok fee settings come from the Calculator tab.</span>
+              <span class="dim tiny">How much each bale has earned, and what the pieces left can still earn at the price you choose. Only paid items count.</span>
             </div>
             <div class="row wrap baleCtl">
               <label><span>Bale</span><select id="blSel"></select></label>
@@ -614,14 +697,21 @@
           <div class="row between wrap baleTop">
             <div class="vstack" style="gap:3px;max-width:560px">
               <h3 id="brHead">BALE REPORT</h3>
-              <span class="dim tiny">How one bale is selling: pieces, sales, deductions and income per live day, from the OVERALL tab. Only PAID = YES counts, the same as My bales.</span>
+              <span class="dim tiny">How one bale is selling: pieces, sales, fees and income. Only paid items count.</span>
             </div>
             <div class="row wrap baleCtl">
               <label><span>Bale</span><select id="brBale"></select></label>
               <label><span>Period</span><select id="brPeriod"><option value="all">All time</option><option value="month">This month</option><option value="last">Last month</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
+              <div hidden><label title="Changes the break-even price and the figures that use TikTok fees"><span>Break-even for</span><select id="brPay"><option value="pf">PF (no TikTok fees)</option><option value="cod">COD (with TikTok fees)</option></select></label></div>
+              <button type="button" class="chipBtn" id="brCopy"><i data-lucide="copy"></i>Copy report</button>
+              <button type="button" class="chipBtn amber" id="brExport" title="Download this bale report as a .csv file that opens in Excel"><i data-lucide="download"></i>Export to Excel</button>
             </div>
           </div>
           <p class="dim" id="brEmpty" hidden></p>
+          <div class="brCard" id="brTop">
+            <div class="row between wrap"><div class="vstack" style="gap:2px"><h3>TOP BALES BY INCOME</h3><span class="dim tiny" id="brTopSub"></span></div><div class="row wrap" style="gap:8px"><span class="seg" id="brTopRecSeg"><button type="button" data-brtoprec="all" class="active">All</button><button type="button" data-brtoprec="rec">Recovered</button><button type="button" data-brtoprec="going">Still recovering</button></span><button type="button" class="chipBtn" id="brTopMore">Show all</button></div></div>
+            <div class="brGoWrap" id="brGoWrap" hidden><div class="brGoTotal"><b id="brGoTotal"></b><span class="dim" id="brGoNote"></span></div><div class="dashTableWrap"><table class="dashTable brSmall brGoTable"><thead><tr><th class="brSortTh" data-brgosort="new" title="Newest bale first">Bale ↕</th><th class="brSortTh" data-brgosort="left" title="Most left to recover first">Left to recover ↕</th><th>Capital</th><th>Recovered so far</th><th>Pcs left</th><th id="brGoPriceHead">Price to get capital back</th></tr></thead><tbody id="brGoRows"></tbody><tfoot id="brGoFoot"></tfoot></table></div></div><div class="dashTableWrap" id="brTopTblWrap"><table class="dashTable brSmall"><thead><tr><th>Bale</th><th>Income</th><th>Pcs sold</th><th>Income / pc</th><th>Sales</th><th>Cash income (all time)</th><th>Capital back</th></tr></thead><tbody id="brTopRows"></tbody></table></div>
+          </div>
           <div class="brHero" id="brHero"></div>
           <div class="dashGrid baleKpis brKpis" id="brKpis"></div>
           <div class="brCard" id="brChartWrap">
@@ -632,16 +722,16 @@
             <div class="brChart" id="brChart" role="img" aria-label="Sales per live day"></div>
           </div>
           <div class="brMid" id="brMid">
-            <div class="brCard"><h3>PRICES SOLD AT</h3>
+            <div class="brCard"><h3>PRICES SOLD AT</h3><span class="dim tiny">How many pieces sold at each price.</span>
               <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Price</th><th>Pcs</th><th>Sales</th><th>Share of pcs</th></tr></thead><tbody id="brPrices"></tbody></table></div></div>
-            <div class="brCard"><h3>PAYMENT AND SOURCE</h3>
+            <div class="brCard"><h3>PAYMENT AND SOURCE</h3><span class="dim tiny">How buyers paid, and where they bought.</span>
               <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Paid by</th><th>Pcs</th><th>Sales</th><th>Share</th></tr></thead><tbody id="brMop"></tbody></table></div>
               <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Sold on</th><th>Pcs</th><th>Sales</th><th>Share</th></tr></thead><tbody id="brSrc"></tbody></table></div></div>
-            <div class="brCard"><h3>TOP BUYERS</h3>
+            <div class="brCard"><h3>TOP BUYERS</h3><span class="dim tiny">Who bought the most from this bale.</span>
               <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Buyer</th><th>Pcs</th><th>Sales</th></tr></thead><tbody id="brBuyers"></tbody></table></div></div>
           </div>
           <div class="brCard" id="brDaysWrap">
-            <h3>BY LIVE DAY</h3>
+            <h3>BY LIVE DAY</h3><span class="dim tiny">What this bale sold on each live.</span>
             <div class="dashTableWrap baleTableWrap">
               <table class="dashTable baleTable">
                 <thead><tr><th>Date</th><th>Pcs</th><th>Orders</th><th>Sales</th><th>Deductions</th><th>Received</th><th>Income</th><th title="Capital recovered at the end of that day">Recovered</th></tr></thead>
@@ -652,23 +742,63 @@
           </div>
           <div class="brCard" id="brSalesWrap">
             <div class="row between wrap">
-              <div class="vstack" style="gap:2px"><h3>EVERY ORDER</h3><span class="dim tiny" id="brSalesSub"></span></div>
-              <input id="brSearch" type="search" placeholder="Search buyer, order ID, MOP…" autocomplete="off" spellcheck="false" style="max-width:260px">
+              <div class="vstack" style="gap:2px"><h3>SOLD ITEMS</h3><span class="dim tiny" id="brSalesSub"></span></div>
+              <div class="row wrap" style="gap:8px;align-items:center">
+                <span class="seg"><button type="button" data-brlist="all" class="active">All</button><button type="button" data-brlist="sold">Paid</button><button type="button" data-brlist="unpaid">Not paid yet</button></span>
+                <input id="brSearch" type="search" placeholder="Search buyer, item code, order ID, MOP…" autocomplete="off" spellcheck="false" style="max-width:240px">
+                <button type="button" class="chipBtn" id="brCopyItems" title="Copy this table, then paste it in Google Sheets or Excel"><i data-lucide="copy"></i>Copy table</button>
+                <button type="button" class="chipBtn amber" id="brExportItems" title="Download this table as a .csv file that opens in Excel"><i data-lucide="download"></i>Export items</button>
+              </div>
             </div>
             <div class="dashTableWrap baleTableWrap">
               <table class="dashTable baleTable">
-                <thead><tr><th>Date</th><th>Buyer</th><th>Order ID</th><th>Pcs</th><th>Sales</th><th>Deduction</th><th>Income</th><th>MOP</th><th>Status</th></tr></thead>
+                <thead><tr><th>Date</th><th>Buyer</th><th>Item code</th><th>Order ID</th><th>Pcs</th><th>Price</th><th>Deduction</th><th>Received</th><th>Capital</th><th>Income</th><th>MOP</th><th>Status</th></tr></thead>
                 <tbody id="brSales"></tbody>
               </table>
             </div>
             <span class="dim tiny" id="brNotPaid"></span>
           </div>
-          <p class="dim tiny" id="brNote">Received = sales − TikTok deductions. Income = received − capital of the pieces sold (capital per piece × pieces). Unpaid, JJ, cancelled and returned orders are listed under Every order but not counted. Dates without a year are read as this year.</p>
+          <p class="dim tiny" id="brNote">Received = sales − TikTok deductions. Income = received − capital of the pieces sold (capital per piece × pieces). Unpaid, JJ, cancelled and returned orders are listed under Sold items but not counted. Dates without a year are read as this year.</p>
+        </section>
+
+        <section class="setBlock brPane" data-balepane="prices" hidden aria-labelledby="bpHead">
+          <div class="row between wrap baleTop">
+            <div class="vstack" style="gap:3px;max-width:560px">
+              <h3 id="bpHead">BEST PRICES</h3>
+              <span class="dim tiny">Which prices buyers really take. Use it to pick a price that sells and still earns.</span>
+            </div>
+            <div class="row wrap baleCtl">
+              <label><span>Bales</span><select id="bpBale"></select></label>
+              <label><span>Period</span><select id="bpPeriod"><option value="all">All time</option><option value="month">This month</option><option value="last">Last month</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
+              <label><span>Count</span><select id="bpCount"><option value="paid">Paid only</option><option value="all">Paid + not paid yet</option></select></label>
+              <label><span>Profit for</span><select id="bpPay"><option value="cod">COD (with TikTok fees)</option><option value="pf">PF (no TikTok fees)</option></select></label>
+              <button type="button" class="chipBtn" id="bpCopy"><i data-lucide="copy"></i>Copy report</button>
+            </div>
+          </div>
+          <span class="dim tiny" id="bpSub"></span>
+          <p class="dim" id="bpEmpty" hidden></p>
+          <div class="dashGrid baleKpis brKpis" id="bpKpis"></div>
+          <div class="brCard" id="bpBaleWrap">
+            <h3>PER BALE</h3><span class="dim tiny">The best price of each bale, and a price idea for the pieces left.</span>
+            <div class="dashTableWrap baleTableWrap">
+              <table class="dashTable baleTable">
+                <thead><tr><th>Bale</th><th>Capital / pc</th><th>Pcs sold</th><th title="The price with the most pieces bought">Most-bought price</th><th title="Price ÷ capital per piece">Markup</th><th title="Payout at that price − capital">Profit / pc</th><th title="The price that brought the most income (pieces × profit)">Earned the most</th><th>Left</th><th title="For the pieces left: the most-bought price that still earns the minimum profit per piece">Sale price idea</th></tr></thead>
+                <tbody id="bpRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="brMid" id="bpPriceWrap">
+            <div class="brCard"><h3>BY PRICE</h3><span class="dim tiny">Which prices sold the most.</span>
+              <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Price</th><th>Pcs</th><th>Share</th><th>Bales</th><th>Markup (avg)</th><th>Profit / pc</th><th>Income</th></tr></thead><tbody id="bpPrices"></tbody></table></div></div>
+            <div class="brCard"><h3>BY MARKUP</h3><span class="dim tiny">How many times your capital buyers still accept. 2× = double.</span>
+              <div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Price ÷ capital</th><th>Pcs</th><th>Share</th><th>Avg price</th><th>Profit / pc</th><th>Income</th></tr></thead><tbody id="bpBands"></tbody></table></div></div>
+          </div>
+          <p class="dim tiny" id="bpNote">Markup 2× = the price is double the capital per piece (+100%). Profit / pc = what one piece pays you (COD after TikTok fees, or PF) − capital per piece; income = profit / pc × pieces. Sale price idea = the price buyers took most that still earns the Minimum profit set in the Calculator tab; if none did, the lowest price that earns it. FREE pieces are left out.</p>
         </section>
 
         <section class="setBlock" data-balepane="fees" hidden aria-labelledby="bfHead">
           <div class="row between wrap baleTop">
-            <div class="vstack" style="gap:3px"><h3 id="bfHead">TIKTOK FEE TABLE</h3><span class="dim tiny">COD order, 1 piece per order, ₱0 buyer shipping. Uses the fee rates in the Calculator tab.</span></div>
+            <div class="vstack" style="gap:3px"><h3 id="bfHead">TIKTOK FEE TABLE</h3><span class="dim tiny">What TikTok takes from each price and what is left for you. For a COD order with 1 piece.</span></div>
             <label style="width:min(100%,360px)"><span>Prices to show</span><input id="bfPrices" type="text" inputmode="numeric" autocomplete="off"></label>
           </div>
           <div class="dashTableWrap baleTableWrap">
@@ -677,49 +807,77 @@
         </section>
 
         <div class="vstack" data-balepane="calc" hidden>
-        <div class="twoCol">
-          <section class="setBlock" aria-labelledby="bcHead">
-            <h3 id="bcHead">SINGLE ITEM CALCULATOR</h3>
-            <label><span>Bale</span><select id="bcName"></select><span class="dim tiny" id="bcLink"></span></label>
-            <div class="twoCol">
-              <label><span>Payment type</span><select id="bcMode"><option value="cod">COD – TikTok</option><option value="pf">PF (Payment First)</option></select><span class="dim tiny" id="bcModeNote"></span></label>
-              <label id="bcDiscF" hidden><span>PF discount (<span class="cur">₱</span>/pc)</span><input id="bcDisc" type="number" step="1" min="0" inputmode="decimal"><span class="dim tiny">Discount you give the buyer for paying first.</span></label>
-              <label><span>Capital per piece (<span class="cur">₱</span>)</span><input id="bcCap" type="number" readonly tabindex="-1" class="baleReadonly"></label>
-              <label><span>Selling price (<span class="cur">₱</span>)</span><input id="bcPrice" type="number" step="1" min="0" inputmode="decimal"></label>
-              <label><span>Stocks left (pcs)</span><input id="bcStock" type="number" readonly tabindex="-1" class="baleReadonly"><span class="dim tiny">From your workbook.</span></label>
-              <label><span>Lowest profit you'll accept (<span class="cur">₱</span>)</span><input id="bcMin" type="number" step="1" min="0" inputmode="decimal"><span class="dim tiny">Per piece, after fees and capital.</span></label>
-              <label id="bcProcF"><span>Order processing fee</span><span class="baleRo" id="bcProcFee"></span></label>
-            </div>
-            <details class="baleDetails">
-              <summary>Fee rates</summary>
-              <div class="twoCol">
-                <label><span>Commission (%)</span><input id="bfR-comm" type="number" step="0.01" min="0"></label>
-                <label><span>Shipping service fee (%)</span><input id="bfR-svc" type="number" step="0.01" min="0"></label>
-                <label><span>Seller growth fee (%)</span><input id="bfR-grow" type="number" step="0.01" min="0"></label>
-                <label><span>Transaction fee (%)</span><input id="bfR-txn" type="number" step="0.01" min="0"></label>
-                <label><span>Processing fee (<span class="cur">₱</span>/order)</span><input id="bfR-proc" type="number" step="0.5" min="0"></label>
-                <div class="row" style="align-items:flex-end"><button type="button" class="chipBtn" id="bfReset">Reset to export rates</button></div>
+        <section class="setBlock bcBox" aria-labelledby="bcHead">
+          <div class="row between wrap" style="align-items:flex-start">
+            <div class="vstack" style="gap:2px"><h3 id="bcHead">PRICE A PIECE</h3><span class="dim tiny" id="bcLink">Pick a bale, then tap or type a price.</span></div>
+            <select id="bcName" aria-label="Bale" class="bcPick" hidden></select>
+            <div class="row wrap" style="gap:8px"><span class="seg bcRecSeg" id="bcRecSeg"><button type="button" data-bcrec="all">All</button><button type="button" data-bcrec="going" class="active">Still recovering</button><button type="button" data-bcrec="rec">Recovered</button></span><button type="button" class="chipBtn bcManyBtn" id="bcMany" title="Pick more than one bale and price them together">Pick several</button></div>
+          </div>
+          <div class="bcChips" id="bcChips"></div>
+          <div class="bcFacts" id="bcFacts"></div>
+          <div class="bcMulti" id="bcMulti" hidden><div class="vstack" style="gap:2px"><span class="bcLabel">Picked bales at this price</span><span class="dim tiny" id="bcMultiSub"></span></div><div class="dashTableWrap"><table class="dashTable brSmall"><thead><tr><th>Bale</th><th>Capital / pc</th><th>Pcs left</th><th>Goes to you / pc</th><th>Income / pc</th><th>If all left sell</th></tr></thead><tbody id="bcMultiRows"></tbody><tfoot id="bcMultiFoot"></tfoot></table></div></div>
+          <input id="bcCap" type="hidden"><input id="bcStock" type="hidden">
+          <select id="bcMode" hidden><option value="cod">COD – TikTok</option><option value="pf">PF (Payment First)</option></select>
+          <div class="bcCols">
+            <div class="vstack" style="gap:14px">
+              <div class="row wrap" style="gap:12px;align-items:center">
+                <span class="bcSeg" id="bcModeSeg"><button type="button" data-bcmode="cod">COD · TikTok</button><button type="button" data-bcmode="pf">PF · paid first</button></span>
+                <label id="bcDiscF" class="bcInline" hidden>PF discount <span class="cur">₱</span><input id="bcDisc" type="number" step="1" min="0" inputmode="decimal"></label>
               </div>
-              <p class="dim tiny">Rates come from your Seller Center on-hold export (Oct 25 – Nov 5, 2026). Commission, shipping service and seller growth are % of the item price. The transaction fee is % of item price plus buyer shipping. Update them here if TikTok changes rates.</p>
-            </details>
-          </section>
-          <section class="setBlock" aria-labelledby="bcOutH">
-            <h3 id="bcOutH">PAYOUT PER PIECE · <span id="bcOut"></span></h3>
-            <div class="baleSlip" id="bcSlip"></div>
-            <div class="baleVerdict" id="bcVerdict"></div>
-            <div class="baleStats" id="bcStats"></div>
-          </section>
-        </div>
+              <div class="vstack" style="gap:6px">
+                <span class="bcLabel">Selling price</span>
+                <div class="row wrap" style="gap:12px;align-items:center"><div class="bcBigIn"><span class="cur">₱</span><input id="bcPrice" type="number" step="1" min="0" inputmode="decimal"></div><span class="bcMk" id="bcMk"></span></div>
+              </div>
+              <div class="vstack" style="gap:6px"><span class="bcLabel">Quick prices</span><div class="bcQuick" id="bcQuick"></div></div>
+              <div class="vstack bcLiveBox" id="bcLiveBox" style="gap:6px"><span class="bcLabel">Your live prices (PRICE SETUP)</span><div class="bcLive" id="bcLive"></div><span class="dim tiny" id="bcLiveNote">Type a price in a box. It goes straight to PRICE SETUP, and the income per piece shows under it.</span></div>
+              <div class="vstack" style="gap:4px"><span class="bcLabel">Or slide the markup</span><input id="bcSlide" type="range" min="0" max="300" step="5" class="bcSlide"></div>
+            </div>
+            <div class="vstack" style="gap:12px">
+              <div class="bcVerdict" id="bcVerdict"></div>
+              <div class="bcKeep" id="bcKeep"></div>
+              <div class="vstack" style="gap:6px">
+                <div class="bcSplit" id="bcSplit"></div>
+                <div class="bcLegend"><span><i class="lcap"></i>Capital</span><span><i class="lfee"></i><span id="bcFeeWord">TikTok fees</span></span><span><i class="lpro"></i>Profit</span></div>
+              </div>
+              <details class="baleDetails bcFeeBox"><summary id="bcFeeSum">TikTok fees</summary><div class="baleSlip" id="bcSlip"></div></details>
+              <div class="bcStats" id="bcStats"></div>
+            </div>
+          </div>
+          <p class="bcSay" id="bcSay"></p>
+        </section>
 
-        <section class="setBlock" aria-labelledby="bcLadH">
+        <section class="setBlock bcBox bcListBox" aria-labelledby="bcLadH">
           <div class="row between wrap baleTop">
-            <div class="vstack" style="gap:3px"><h3 id="bcLadH">IF YOU SELL LOWER</h3><span class="dim tiny" id="bcLadSub"></span></div>
-            <label style="width:150px"><span>Price step</span><select id="bcStep"><option value="5">₱5</option><option value="10">₱10</option><option value="20">₱20</option></select></label>
+            <div class="vstack" style="gap:3px"><h3 id="bcLadH">PRICE LIST</h3><span class="dim tiny" id="bcLadSub"></span></div>
+            <label class="bcInline">Step <select id="bcStep"><option value="5">₱5</option><option value="10">₱10</option><option value="20">₱20</option></select></label>
           </div>
           <div class="dashTableWrap baleTableWrap">
-            <table class="dashTable"><thead><tr><th>Price</th><th id="bcDedH">TikTok fees</th><th>Payout</th><th>Profit / pc</th><th>Margin</th><th>Profit on stocks left</th><th>Status</th></tr></thead><tbody id="bcLadder"></tbody></table>
+            <table class="dashTable bcLadT"><thead><tr><th>Price</th><th>Markup</th><th>You keep</th><th>Profit per piece</th><th id="bcRealH">Profit if 80% sell</th><th></th></tr></thead><tbody id="bcLadder"></tbody></table>
           </div>
-          <p class="dim tiny">Each fee is rounded to the centavo the way your export shows it. TikTok marks these amounts as estimates until settlement, and vouchers you fund yourself lower the price that fees are based on.</p>
+        </section>
+
+        <section class="setBlock bcBox bcSetBox">
+          <details class="baleDetails" open>
+            <summary>Settings</summary>
+            <div class="bcSetGrid">
+              <label><span>Pieces that will sell (%)</span><input id="bcSold" type="number" step="5" min="10" max="100" inputmode="decimal"><span class="dim tiny">Some pieces never sell. 80% is a safe guess.</span></label>
+              <label><span>Profit goal (%)</span><input id="bcGoal" type="number" step="5" min="0" inputmode="decimal"><span class="dim tiny">50% = <span class="cur">₱</span>5,000 profit on a <span class="cur">₱</span>10,000 bale.</span></label>
+              <label><span>Smallest profit per piece (<span class="cur">₱</span>)</span><input id="bcMin" type="number" step="1" min="0" inputmode="decimal"><span class="dim tiny">Below this, the price shows as Too low.</span></label>
+              <label><span>Round prices to</span><select id="bcRound"><option value="10">₱10</option><option value="5">₱5</option><option value="1">₱1</option></select></label>
+            </div>
+          </details>
+          <details class="baleDetails">
+            <summary>Fee rates</summary>
+            <div class="twoCol">
+              <label><span>Commission (%)</span><input id="bfR-comm" type="number" step="0.01" min="0"></label>
+              <label><span>Shipping service fee (%)</span><input id="bfR-svc" type="number" step="0.01" min="0"></label>
+              <label><span>Seller growth fee (%)</span><input id="bfR-grow" type="number" step="0.01" min="0"></label>
+              <label><span>Transaction fee (%)</span><input id="bfR-txn" type="number" step="0.01" min="0"></label>
+              <label id="bcProcF"><span>Processing fee (<span class="cur">₱</span>/order)</span><input id="bfR-proc" type="number" step="0.5" min="0"><span class="dim tiny" id="bcProcFee"></span></label>
+              <div class="row" style="align-items:flex-end"><button type="button" class="chipBtn" id="bfReset">Reset to export rates</button></div>
+            </div>
+            <p class="dim tiny">Rates checked against your TikTok income reports (753 settled orders, Apr – Dec 2026): commission 7.3%, shipping service 5.5%, seller growth 1.5%, transaction 2.24%, and no order processing fee since Nov 1, 2026 (it was ₱5 until Oct 31). Update them here if TikTok changes rates.</p>
+          </details>
         </section>
         </div>
           <section class="setBlock" data-balepane="list" hidden aria-labelledby="blListH">
@@ -741,6 +899,73 @@
   </div>
 
   <!-- Shipping labels: print preview -->
+  <div class="modal" id="hpModal" hidden>
+    <div class="sheet baleSheet" role="dialog" aria-modal="true" aria-labelledby="hpTitle">
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="shirt"></i></span><div><h2 id="hpTitle">Handpick</h2><div class="dim tiny">Capital, stock and sales of your handpick (HP-) items. Open it to check an item before you price it.</div></div><button class="close backBtn" data-close aria-label="Back to the live page"><i data-lucide="arrow-left"></i>Back</button></div>
+      <div class="sheetBody">
+        <section class="setBlock brPane" aria-labelledby="hpHead">
+          <div class="row between wrap baleTop">
+            <div class="vstack" style="gap:3px;max-width:560px">
+              <h3 id="hpHead">HANDPICK REPORT</h3>
+              <span class="dim tiny">Every item in your HANDPICK tab, with its capital and sales. Only paid items count as sold.</span>
+            </div>
+            <div class="row wrap baleCtl">
+              <label><span>Period</span><select id="hpPeriod"><option value="all">All time</option><option value="today">Today's live</option><option value="week">This week</option><option value="month">This month</option><option value="last">Last month</option><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
+              <label><span>Category</span><select id="hpCat"><option value="">All</option></select></label>
+              <button type="button" class="chipBtn" id="hpCopy"><i data-lucide="copy"></i>Copy report</button>
+              <button type="button" class="chipBtn" id="hpRefresh"><i data-lucide="refresh-cw"></i>Update from Google Sheet</button>
+              <button type="button" class="chipBtn amber" id="hpExport"><i data-lucide="download"></i>Export to Excel</button>
+            </div>
+          </div>
+          <div class="brCard hpFind">
+            <h3>FIND AN ITEM</h3><span class="dim tiny">Type a code to see its capital and if it is sold.</span>
+            <input id="hpFind" type="search" class="hpFindInput" placeholder="Type a code, e.g. DR-163, CO-131 or WA315" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Item code">
+            <div class="dashGrid hpHits" id="hpHits"></div>
+          </div>
+          <span class="dim tiny" id="hpNote">Reading the HANDPICK tab…</span>
+          <p class="dim" id="hpEmpty" hidden></p>
+          <div class="dashGrid baleKpis brKpis" id="hpKpis"></div>
+          <div class="brCard" id="hpCatsWrap">
+            <div class="vstack" style="gap:2px"><h3>BY CATEGORY</h3><span class="dim tiny" id="hpCatsSub"></span></div>
+            <div class="dashTableWrap baleTableWrap">
+              <table class="dashTable baleTable">
+                <thead><tr><th>Category</th><th>Items</th><th title="Sold in the period">Sold</th><th title="Not sold yet (now)">Left</th><th title="Capital of every item">Capital</th><th title="Sales of the period">Sales</th><th title="Sales − deductions − capital of the items sold">Income</th><th title="Capital of the items not sold yet">Stock left</th><th title="Paid sales (all time) − deductions ÷ capital">Recovered</th></tr></thead>
+                <tbody id="hpCats"></tbody>
+                <tfoot id="hpCatsFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="brCard" id="hpDaysWrap">
+            <h3>BY LIVE DAY</h3><span class="dim tiny">Handpick items sold on each live.</span>
+            <div class="dashTableWrap baleTableWrap">
+              <table class="dashTable baleTable">
+                <thead><tr><th>Date</th><th>Items sold</th><th>Sales</th><th>Deductions</th><th>Capital</th><th>Income</th></tr></thead>
+                <tbody id="hpDays"></tbody>
+                <tfoot id="hpDaysFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="brCard" id="hpItemsWrap">
+            <div class="row between wrap">
+              <div class="vstack" style="gap:2px"><h3>EVERY ITEM</h3><span class="dim tiny" id="hpItemsSub"></span></div>
+              <div class="row wrap" style="gap:8px">
+                <select id="hpShow" style="max-width:160px"><option value="all">All items</option><option value="sold">Sold in period</option><option value="left">Not sold yet</option></select>
+                <input id="hpSearch" type="search" placeholder="Search code or buyer…" autocomplete="off" spellcheck="false" style="max-width:220px">
+              </div>
+            </div>
+            <div class="dashTableWrap baleTableWrap">
+              <table class="dashTable baleTable">
+                <thead><tr><th>Code</th><th>Category</th><th>Capital</th><th>Status</th><th>Date sold</th><th>Buyer</th><th>Price</th><th>Deduction</th><th>Income</th></tr></thead>
+                <tbody id="hpItems"></tbody>
+              </table>
+            </div>
+            <span class="dim tiny" id="hpMissing"></span>
+          </div>
+          <p class="dim tiny">Capital comes from the AMOUNT beside each code in the HANDPICK tab, so a new item only needs to be added there. Income = price − TikTok deduction − capital. Unpaid, JJ, cancelled and returned orders are not counted as sold.</p>
+        </section>
+      </div>
+    </div>
+  </div>
   <div class="modal" id="shipPrintModal" hidden>
     <div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle">
       <div class="sheetHead"><span class="roundIcon"><i data-lucide="printer"></i></span><div><h2 id="spTitle">Print preview: shipping labels</h2><div class="dim tiny">Nothing prints until you check the printer and paper size here.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
@@ -781,7 +1006,7 @@
   <!-- Settings modal -->
   <div class="modal" id="settingsModal" hidden>
     <div class="sheet settingsSheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="settings"></i></span><div><h2 id="sTitle">Printer &amp; Live Settings</h2><div class="dim tiny">Niimbot thermal label, Bluetooth, and live stream settings</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="settings"></i></span><div><h2 id="sTitle">Printer &amp; Live Settings</h2><div class="dim tiny">Set up your printer, sticker, live account and Google Sheet. Most of these you set only once.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody">
 
         <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">1 · PRICES & PF</b><span class="dim tiny">check before every live</span></div>
@@ -801,24 +1026,32 @@
           <p class="priceNow" id="priceResult" hidden></p>
           <label>PF (Payment First) discount: one amount (20) or by price (0-199=10, 200-299=20)
             <input data-setting="pfDiscounts" spellcheck="false" placeholder="20"></label>
+          <label>ITEM CODE PRICES (an item with its own price: code = price)
+            <input data-setting="codePrices" spellcheck="false" autocomplete="off" placeholder="PT13 = 289, DR5 = 350"></label>
+          <label>FREE code words (a comment with one of these prints FREE ₱0, also on Instant print)
+            <input data-setting="freeWords" spellcheck="false" placeholder="ayuda, swerte, libre, free"></label>
           <p class="dim tiny" id="pfResult">Set the PF discount by price. When a comment says "PF", the discount comes off automatically.</p>
           <div class="row wrap"><span class="tiny">Sticker PF tag:</span>
-            <div class="seg amberSeg"><button type="button" data-set="payDefault" data-value="auto">Auto (PF if comment says PF)</button><button type="button" data-set="payDefault" data-value="cod">No PF (price only)</button><button type="button" data-set="payDefault" data-value="pf">All PF</button></div></div>
-          <p class="dim tiny">Auto: PF tag and PF price only when the comment says PF; other stickers show the price only (no COD tag). All PF: every sticker gets the PF tag and PF price. No PF: price only on every sticker.</p>
+            <div class="seg amberSeg"><button type="button" data-set="payDefault" data-value="auto">Auto (PF if comment says PF)</button><button type="button" data-set="payDefault" data-value="cod">COD (price only)</button><button type="button" data-set="payDefault" data-value="pf">All PF</button></div></div>
+          <p class="dim tiny">Auto: PF tag and PF price only when the comment says PF; other stickers show the price only (no COD tag). All PF: every sticker gets the PF tag and PF price. COD: every sticker is COD, price only, no PF.</p>
           <div class="row grow">
-            <label>Price by word (numbers in comments are item codes) <input type="checkbox" data-setting="fixedPrices"></label>
+            <label>Price by word <input type="checkbox" data-setting="fixedPrices"></label>
           </div>
-          <label>Word prices: word=price, separated by commas. A comment with none of the words gets the mine price.
+          <div class="wordHelp" id="wordHelp">
+            <div class="whRow" data-on="1"><b>&#9989; Ticked:</b> the word sets the price.<br><span class="whEx">mine 5 &rarr; <span data-wp="mine">-</span> &middot; L5 &rarr; <span data-wp="lock">-</span> &middot; grab 5 &rarr; <span data-wp="grab">-</span> &middot; AL5 &rarr; <span data-wp="autolock">-</span></span></div>
+            <div class="whRow" data-on="0"><b>&#11036; Not ticked:</b> the number is the price.<br><span class="whEx">180 &rarr; &#8369;180</span></div>
+          </div>
+<label>Other words (word=price)
             <input data-setting="wordPrices" spellcheck="false" placeholder="mine=129, lock=149, grab=99, autolock=159"></label>
         </section>
 
-        <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">2 · PRINTING DURING THE LIVE</b></div>
+        <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">2 · PRINTING DURING THE LIVE</b><span class="dim tiny">what happens when you click PIN</span></div>
     <section class="card hw">
       <div class="row"><span class="iconBox"><i data-lucide="zap"></i></span><div><h2 class="big">Printing during the live</h2><div class="dim">Auto-print mode, alignment offset, and how many stickers per comment</div></div></div>
       <div class="panel autoPanel">
         <div class="row between wrap">
           <div class="row"><i data-lucide="zap"></i><div><div class="row"><h3>AUTO-PRINT &amp; THERMAL LABEL ALIGNMENT</h3><span class="tag" id="autoTag"></span></div>
-          <div class="dim tiny">Automatically verify sticker preview and alignment with your roll before printing to prevent misaligned cuts</div></div></div>
+          <div class="dim tiny">When this is ON, the sticker prints by itself after you pin a buyer</div></div></div>
           <button class="chipBtn" data-toggle="autoPrint"><i data-lucide="zap"></i>Auto-Print: <span data-onoff="autoPrint"></span></button>
         </div>
         <hr>
@@ -832,7 +1065,7 @@
             </div>
           </div>
           <div class="calib">
-            <div class="row between"><span class="micro2"><i data-lucide="sliders-horizontal"></i>Thermal Label Feed Calibration (Offset):</span><button class="link" id="resetOffset">Reset Default (0, +4)</button></div>
+            <div class="row between"><span class="micro2"><i data-lucide="sliders-horizontal"></i>Move the print if it is not in the middle of the sticker:</span><button class="link" id="resetOffset">Reset Default (0, +4)</button></div>
             <div class="row wrap">
               <div class="off"><span>X:</span><button data-nudge="x:-4" aria-label="Move left">-</button><b id="offX"></b><button data-nudge="x:4" aria-label="Move right">+</button></div>
               <div class="off"><span>Y:</span><button data-nudge="y:-4" aria-label="Move up">-</button><b id="offY" class="amberText"></b><button data-nudge="y:4" aria-label="Move down">+</button></div>
@@ -844,7 +1077,7 @@
       <div class="twoCol">
         <div class="panel">
           <div class="row between"><h3><i data-lucide="copy"></i>3. QUANTITY PER COMMENT</h3><span class="tag amber" id="copyTag"></span></div>
-          <p class="dim tiny">Specify how many sticker labels to print for each selected buyer comment:</p>
+          <p class="dim tiny">How many stickers to print for each buyer you pin:</p>
           <div class="stepper"><button data-step="-1" aria-label="Fewer">−</button><div><b id="stepValue"></b> label<small>per selected comment</small></div><button data-step="1" aria-label="More">+</button></div>
           <div class="row wrap presets">
             <span class="dim tiny">Presets:</span>
@@ -935,6 +1168,7 @@
         </section>
         <section class="setBlock">
           <h3 class="amberText">STICKER QR CODE DESTINATION</h3>
+          <p class="dim tiny para">What opens when the buyer scans the sticker with a phone.</p>
           <div class="seg">
             <button data-set="qrType" data-value="fb_page">Facebook Page</button>
             <button data-set="qrType" data-value="tiktok_profile">TikTok Profile</button>
@@ -952,19 +1186,6 @@
         </section>
 
         <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">4 · PRINTER</b><span class="dim tiny">set once</span></div>
-        <section class="setBlock rollBlock">
-          <h3 class="cyanText">WHAT ARE YOU PRINTING NOW?</h3>
-          <span class="dim tiny">Pick the roll that is in the printer right now. Switch it each time you change rolls.</span>
-          <div class="modes rollModes">
-            <button data-set="rollLoaded" data-value="sticker"><b>🏷️ Live stickers · 50×30 mm</b><span>For selling on the live</span></button>
-            <button data-set="rollLoaded" data-value="shipping"><b>📦 Shipping labels · 100×150 mm</b><span>For the shipping labels from Seller Center</span></button>
-          </div>
-          <p class="tiny para rollNote" id="rollStickerNote"></p>
-          <div class="vstack" id="rollShipping">
-            <label>Shipping printer (100×150) <select data-setting="shipPrinter" id="shipPrinterSelect"><option value="">Choose in the print preview</option></select></label>
-            <p class="tiny para rollNote" id="rollShippingNote"></p>
-          </div>
-        </section>
         <section class="setBlock">
           <h3 class="cyanText">PRINTER</h3>
           <div class="modes">
@@ -1014,14 +1235,14 @@
       <div class="row between wrap">
         <div class="row"><span class="iconBox"><i data-lucide="printer"></i></span><div>
           <div class="row wrap"><h2 class="big">Print Settings &amp; Hardware Configuration</h2><span class="tag cyan">NIIMBOT THERMAL ENGINE</span></div>
-          <div class="dim">Select printer model, choose thermal paper size (default 50×30mm), and set label print quantity per comment</div>
+          <div class="dim">Your printer model, sticker size and how dark it prints. Set once, then leave it</div>
         </div></div>
         <button class="blueBtn" id="connectBtn2"><i data-lucide="bluetooth"></i><span id="connectText2"></span></button>
       </div>
       <div class="twoCol">
         <div class="panel">
           <div class="row between"><h3><i data-lucide="printer"></i>1. PRINTER MODEL</h3><span class="tag cyan mono" id="dpiTag"></span></div>
-          <p class="dim tiny">Select your exact Niimbot model for optimal printhead speed &amp; raster dithering:</p>
+          <p class="dim tiny">Pick the model written on your Niimbot. Not sure? Use Auto-Detect:</p>
           <select data-setting="niimbotModelKey" class="modelSelect">
             <option value="auto">Auto-Detect (Any Niimbot)</option>
             <option value="B1">Niimbot B1 (203 DPI - 384×240)</option>
@@ -1037,7 +1258,7 @@
         </div>
         <div class="panel">
           <div class="row between"><h3><i data-lucide="layers"></i>2. PAPER SIZE</h3><span class="tag pink activeSize"></span></div>
-          <p class="dim tiny">Choose your thermal label roll dimensions (defaults to standard 50×30mm):</p>
+          <p class="dim tiny">Pick the size of the sticker roll in your printer:</p>
           <button class="paperOpt" data-set="paperSizeMode" data-value="50x30"><b>50 × 30 mm <span class="tag amber">DEFAULT · LIVE STANDARD</span></b><span>Official standard for live stream sales: buyer pill, price, date, store handle &amp; QR.</span></button>
           <button class="paperOpt" data-set="paperSizeMode" data-value="40x20"><b>40 × 20 mm <span class="tag">COMPACT ROLL</span></b><span>Slim mini label for jewelry, accessories, and small garment hangtags.</span></button>
           <button class="paperOpt" data-set="paperSizeMode" data-value="auto"><b>Auto-Detect Roll <span class="tag">SMART SENSOR</span></b><span id="autoPaperNote">Niimbot: reads the roll's RFID chip. Windows printer: reads the default printer's paper size.</span></button>
@@ -1057,7 +1278,7 @@
       </div>
     </section>
 
-        <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">5 · LIVE CONNECTION</b><span class="dim tiny">TikTok and Facebook</span></div>
+        <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">5 · LIVE CONNECTION</b><span class="dim tiny">TikTok comments</span></div>
         <section class="setBlock">
           <h3 class="amberText">LIVE CONNECTION</h3>
           <label>Euler Stream API key (TikTok)
@@ -1092,7 +1313,7 @@
         <div class="setGroup" style="display:flex;align-items:baseline;gap:8px;margin:14px 2px 2px;padding-bottom:4px;border-bottom:1px solid var(--line)"><b style="font-size:15px;letter-spacing:.04em">7 · ALERTS</b><span class="dim tiny">JJ miners and return-to-sender</span></div>
 <section class="card jj">
       <div class="row between wrap">
-        <div class="row"><i data-lucide="bell-ring" class="amberText"></i><div><h2>RETURNING JJ MINERS</h2><div class="dim tiny">TikTok username list and alert history</div></div></div>
+        <div class="row"><i data-lucide="bell-ring" class="amberText"></i><div><h2>RETURNING JJ MINERS</h2><div class="dim tiny">JJ = buyers who mine but never check out. The app warns you when one mines again.</div></div></div>
         <span class="tag"><i data-lucide="database"></i>Saved on this device</span>
       </div>
       <div class="jjToggles">
@@ -1101,6 +1322,7 @@
         <label>Enable return-to-sender alerts <input type="checkbox" data-jj="returnAlertsEnabled" class="rose"></label>
         <label>Play sound for return-to-sender matches <input type="checkbox" data-jj="returnSoundEnabled" class="rose"></label>
         <label>Alert when a new miner reaches a number of mines today <input type="checkbox" data-jj="newMinerAlertsEnabled"></label>
+        <label title="A new miner must receive the first item before mining again. Shows on PIN and on their comments. No warning on PF.">NEW MINER: warn on PIN until the first item is received <input type="checkbox" data-jj="newWaitAlerts"></label>
         <label>Alert on mine number <input type="number" min="2" max="20" step="1" data-jj="newMinerAlertAt" style="width:4.5em"></label>
         <div class="row wrap span">
           <i data-lucide="volume-2"></i><label class="inline" for="jjVolume">Volume</label>
@@ -1115,9 +1337,10 @@
         </div>
         <div class="span" style="display:grid;gap:8px;margin-top:6px">
           <b class="tiny">What the app says</b>
-          <label class="inline" style="display:grid;gap:4px">JJ buyer mines <input type="text" data-jjtext="jjPhrase" placeholder="{name}, JJ ka te"></label>
-          <label class="inline" style="display:grid;gap:4px">RTS buyer mines <input type="text" data-jjtext="rtsPhrase" placeholder="{name}, kupal na nag RTS"></label>
-          <label class="inline" style="display:grid;gap:4px">JJ or RTS buyer joins the live <input type="text" data-jjtext="joinPhrase" placeholder="{name}, {type}, pumasok sa live"></label>
+          <label class="inline" style="display:grid;gap:4px">JJ buyer mines <input type="text" data-jjtext="jjPhrase" placeholder="May joy joy na pumasok sa live"></label>
+          <label class="inline" style="display:grid;gap:4px">JJ buyer joins the live <input type="text" data-jjtext="jjJoinPhrase" placeholder="May joy joy na pumasok sa live"></label>
+          <label class="inline" style="display:grid;gap:4px">RTS buyer mines <input type="text" data-jjtext="rtsPhrase" placeholder="May R T S na pumasok sa live"></label>
+          <label class="inline" style="display:grid;gap:4px">RTS buyer joins the live <input type="text" data-jjtext="joinPhrase" placeholder="May R T S na pumasok sa live"></label>
           <label class="inline" style="display:grid;gap:4px">New buyer reaches the mine number <input type="text" data-jjtext="newMinerPhrase" placeholder="{name}, pang {number} na mine mo na"></label>
           <span class="dim tiny">Type it any way you like, in Tagalog too. <b>{name}</b> is the buyer's name, <b>{type}</b> is J J or R T S, <b>{number}</b> is the mine number. Leave a box empty to use the standard words. Click <b>Enable / test alert sounds</b> to hear it.</span>
         </div>
@@ -1147,7 +1370,7 @@
         <div class="vstack">
           <div>
             <h3>RETURN-TO-SENDER WATCHLIST (<span id="rtsCount">0</span>)</h3>
-            <p class="dim tiny para">Add the TikTok username and the recorded return reason. Matches alert when they comment that they want to buy.</p>
+            <p class="dim tiny para">Buyers whose parcel came back. The app warns you when one of them mines again.</p>
           </div>
           <form id="rtsForm" class="vstack">
             <div class="row grow">
@@ -1202,7 +1425,7 @@
   <!-- Phone: pick how to print -->
   <div class="modal" id="printerPickModal" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="printerPickTitle">
-      <div class="sheetHead"><span class="roundIcon"><i data-lucide="printer"></i></span><div><h2 id="printerPickTitle">Connect your printer</h2><div class="dim tiny">FlashLabel, Niimbot or any label printer</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="sheetHead"><span class="roundIcon"><i data-lucide="printer"></i></span><div><h2 id="printerPickTitle">Connect your printer</h2><div class="dim tiny">Choose how this device sends stickers to your printer.</div></div><button class="close" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
       <div class="sheetBody pickList">
         <button type="button" class="pickOpt" data-pick="share"><b>Through the printer's own app <em>(recommended, iPhone and Android)</em></b><span>For FlashLabel and any brand.<br>1. Open the printer's app (e.g. FlashLabel) and connect the printer there, label 50 × 30 mm.<br>2. Come back here. For each sticker tap <b>Send to printer app</b> and pick the printer app.</span></button>
         <button type="button" class="pickOpt" data-pick="flashble" data-needs-bt><b>FlashLabel Bluetooth, direct <em>(Android, or iPhone/iPad in the Bluefy app)</em></b><span>Prints straight away, no Send step. First disconnect the printer in the FlashLabel app (only one app can hold it). Print a test label to check it.</span></button>
@@ -1226,7 +1449,14 @@
     <b id="toastTitle"></b><span id="toastSub"></span>
   </div>
 
-  <script>window.PHONE_APP = true; window.PHONE_OPTIONS = {"license":true,"waitForLive":false,"seller":{"supportContact":"","feedbackUrl":"","version":"1.0.0"}};</script>
+  <div class="modal" id="mannModal" role="alertdialog" aria-labelledby="mannTitle" aria-describedby="mannText" hidden>
+  <div class="mannBox">
+    <h2 id="mannTitle"></h2>
+    <p id="mannText"></p>
+    <div class="row"><button class="mannNo" id="mannNo" type="button">Cancel</button><button class="mannGo" id="mannGo" type="button">Pin anyway</button></div>
+  </div>
+</div>
+<script>window.PHONE_APP = true; window.PHONE_OPTIONS = {"license":true,"waitForLive":false,"seller":{"supportContact":"","feedbackUrl":"","version":"1.1.0","payTo":"GCash or bank transfer (we send the details in the chat)","prices":{"basic":399,"standard":699,"pro":1199,"premium":1799}}};</script>
   <script src="vendor/qrcode.js"></script>
   <script src="server-routes.js"></script>
   <script src="phone.js"></script>
@@ -1234,9 +1464,16 @@
   <script src="vendor/lucide.js"></script>
   <script src="label.js"></script>
   <script src="app.js"></script>
+  <script src="trends.js"></script>
   <script src="income.js"></script>
+  <script src="codsettle.js"></script>
+  <script src="needs-check.js"></script>
+  <script src="toship.js"></script>
+  <script src="newminer.js"></script>
   <script src="bales.js"></script>
+  <script src="handpick.js"></script>
   <script src="shipping.js"></script>
+  <script src="quick-answers.js"></script>
   <script src="sale-extras.js"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>

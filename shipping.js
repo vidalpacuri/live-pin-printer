@@ -30,6 +30,20 @@ const shipStatus = (text, tone = 'dim') => {
   $('shipStatus').className = `tiny ${tone}`;
 };
 
+/**
+ * Every Order ID on one label. A parcel with combined orders lists them as
+ * "Order Id( 1 ): 5878…", "( 2 ): 5878…", and a single order as "Order Id: 5878…".
+ * The number can sit on the next line, so read a few lines after "Order Id".
+ */
+function findOrderIds(lineTexts) {
+  const start = lineTexts.findIndex((line) => /Order\s*I\s*D/i.test(line));
+  if (start < 0) return [];
+  // Pieces only a point off the line can land in the line just above, so read that one too.
+  const after = [lineTexts[start - 1] ?? '', lineTexts[start].replace(/^.*?Order\s*I\s*D/i, ''), ...lineTexts.slice(start + 1, start + 6)].join('\n');
+  const ids = [...after.replace(/(\d)[ \u00a0]+(?=\d)/g, '$1').matchAll(/(?<!\d)\d{15,20}(?!\d)/g)].map((match) => match[0]);
+  return [...new Set(ids)];
+}
+
 /** Reads the Order ID and finds the Signature box on one page. */
 async function readLabelPage(page) {
   const viewport = page.getViewport({ scale: 1 });
@@ -44,18 +58,19 @@ async function readLabelPage(page) {
     if (!lines.has(key)) lines.set(key, []);
     lines.get(key).push(part);
   }
-  const lineTexts = [...lines.values()].map((line) => line.sort((a, b) => a.x - b.x).map((part) => part.text).join(''));
-  const orderId = lineTexts.map((line) => line.match(/Order\s*ID\s*:?\s*(\d{15,20})/i)?.[1]).find(Boolean) ?? '';
+  const lineTexts = [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([, line]) => line.sort((a, b) => a.x - b.x).map((part) => part.text).join(''));
+  const orderIds = findOrderIds(lineTexts);
+  const orderId = orderIds.join(', ');
   const signature = parts.find((part) => /^\s*Signature/i.test(part.text));
   // Some labels print their own note inside the Signature box, so keep what is already there.
   const existing = signature ? parts.filter((part) => part !== signature && part.y > signature.y - 4 && part.y < signature.y + 44) : [];
-  return { orderId, existing, anchor: signature ? { x: signature.x, y: signature.y } : null };
+  return { orderId, orderIds, existing, anchor: signature ? { x: signature.x, y: signature.y } : null };
 }
 
 /** Tabs that may hold these orders: everything in OVERALL, then the last two weeks of daily tabs. */
-function orderTabs() {
-  const tabs = ['OVERALL'];
-  for (let daysBack = 13; daysBack >= 0; daysBack--) {
+function orderTabs(first = 13, last = 0) {
+  const tabs = last ? [] : ['OVERALL'];
+  for (let daysBack = first; daysBack >= last; daysBack--) {
     const day = new Date();
     day.setDate(day.getDate() - daysBack);
     tabs.push(`${String(day.getDate()).padStart(2, '0')}${String(day.getMonth() + 1).padStart(2, '0')}`);
@@ -71,8 +86,24 @@ function orderSheets() {
   return [...new Set(ids)];
 }
 
+/** The same Order ID in two lists: every username and every tab's items count, the first list says who the buyer is. */
+function joinOrders(first, more) {
+  const orders = { ...more, ...first };
+  for (const id of Object.keys(first)) {
+    if (!more[id]) continue;
+    const users = [...first[id].users, ...more[id].users.filter((user) => !first[id].users.some((u) => u.username.toLowerCase() === user.username.toLowerCase()))];
+    orders[id] = { ...first[id], users, ...(first[id].items || more[id].items ? { items: { ...more[id].items, ...first[id].items } } : {}) };
+  }
+  return orders;
+}
+
+/** The last two weeks, plus three weeks before that: items kept for the buyer go in the parcel of a later checkout. */
 async function loadOrdersFrom(id) {
-  const response = await fetch(`/api/sheet/orders?id=${encodeURIComponent(id)}&tabs=${encodeURIComponent(orderTabs().join(','))}`);
+  const [orders, older] = await Promise.all([loadOrderTabs(id, orderTabs()), loadOrderTabs(id, orderTabs(33, 14)).catch(() => ({}))]); // a new month's sheet has no older tabs
+  return joinOrders(orders, older);
+}
+async function loadOrderTabs(id, tabs) {
+  const response = await fetch(`/api/sheet/orders?id=${encodeURIComponent(id)}&tabs=${encodeURIComponent(tabs.join(','))}`);
   if (response.status === 404) throw new Error('The app window needs a restart. Close the start.bat window and open it again.');
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);
@@ -87,8 +118,8 @@ async function loadOrders() {
   if (failed.length === results.length) throw failed[0].reason;
   if (failed.length) toast('One sheet could not be read', 'Check that every sheet in Settings is viewable by anyone with the link.', 'info', 8000);
   // The main sheet wins when the same Order ID is in more than one sheet.
-  const orders = {};
-  for (const result of results.reverse()) if (result.status === 'fulfilled') Object.assign(orders, result.value);
+  let orders = {};
+  for (const result of results.reverse()) if (result.status === 'fulfilled') orders = joinOrders(result.value, orders);
   return orders;
 }
 
@@ -140,17 +171,64 @@ function noteText(notes) {
     .join(', ');
 }
 
+/**
+ * The small code on the label that tells the packer how many items go in the parcel, made to look like a reference number:
+ * the live's daily tab, then the items ("2412-03" = live of Dec 24, 3 items). Free items count too. '' when any order of the parcel is not in the sheet.
+ */
+function parcelCode(ids) {
+  let count = 0;
+  const tabs = new Set();
+  for (const id of ids) {
+    const items = ship.orders?.[id]?.items;
+    if (!items) return '';
+    const days = Object.keys(items).filter((tab) => /^\d{4}$/.test(tab));
+    const total = days.reduce((sum, tab) => sum + items[tab], 0);
+    // OVERALL lists the same rows: it only wins when a daily tab could not be read.
+    count += Math.max(total, ...Object.keys(items).filter((tab) => !days.includes(tab)).map((tab) => items[tab]));
+    for (const tab of days) tabs.add(tab);
+  }
+  if (!count) return '';
+  const day = [...tabs].sort((a, b) => (a.slice(2) + a.slice(0, 2)).localeCompare(b.slice(2) + b.slice(0, 2))).pop();
+  const n = String(count).padStart(2, '0');
+  return SHIP_CODE === 'B' && day ? `${day}-${n}` : SHIP_CODE === 'C' ? n : `R${n}`;
+}
+/** The page is new but the app server is still from before the update (only refreshed): it sends no item counts at all. */
+const shipOldServer = () => { const all = Object.values(ship.orders ?? {}); return all.length > 0 && !all.some((order) => order.items); };
+const SHIP_RESTART = 'The small item number will not print yet: close the app and open it again, then drop the PDF again. A refresh is not enough.';
+const SHIP_CODE = 'B'; // A: R03 beside the username, B: 2412-03 below it, C: 03 in the corner
+
 const userKey = (username) => String(username ?? '').trim().replace(/^@+/, '').toLowerCase();
 
 function applyOrders() {
   for (const label of ship.labels) {
-    const order = ship.orders?.[label.orderId];
-    // One checkout can cover buyers who mined under different usernames.
-    label.people = order?.users ?? (order ? [{ username: order.username, name: order.name }] : []);
+    const ids = label.orderIds ?? (label.orderId ? [label.orderId] : []);
+    // One checkout can cover buyers who mined under different usernames, and one parcel can hold several orders.
+    const seen = new Set();
+    const last = label.fromCheck ? label.people : null;
+    label.fromCheck = false;
+    label.code = parcelCode(ids);
+    label.people = ids
+      .flatMap((id) => {
+        const order = ship.orders?.[id];
+        const users = order?.users ?? (order ? [{ username: order.username, name: order.name }] : []);
+        if (users.some((person) => userKey(person.username))) return users;
+        // Not in the sheet yet, but the To Ship check may already know whose order it is.
+        const known = typeof toShipSureBuyer === 'function' ? toShipSureBuyer(id) : null;
+        if (known) label.fromCheck = true;
+        return known ? [known] : [];
+      })
+      .filter((person) => {
+        const key = userKey(person.username);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    // The check is reading again right now: a name it gave earlier stays until it is done.
+    if (last && !label.people.length && typeof TOSHIP !== 'undefined' && !TOSHIP.plan.length) Object.assign(label, { people: last, fromCheck: true });
     // Notes from the sheet's script, kept with the username whose cell holds them.
     const byUser = {};
     const unmatched = [];
-    for (const item of ship.notes?.[label.orderId] ?? []) {
+    for (const item of ids.flatMap((id) => ship.notes?.[id] ?? [])) {
       // An older script version sends only the note text, without the username.
       const note = typeof item === 'string' ? { note: item, username: '' } : item;
       if (note.username) (byUser[userKey(note.username)] ??= []).push(note.note);
@@ -159,8 +237,49 @@ function applyOrders() {
     label.userNotes = Object.fromEntries(Object.entries(byUser).map(([key, notes]) => [key, noteText(notes)]));
     label.otherNote = noteText(unmatched);
     label.note = [...Object.values(label.userNotes), label.otherNote].filter(Boolean).join(', ');
-    if (label.typed) continue;
-    label.username = label.people.map((person) => person.username).join(', ');
+    const found = label.people.map((person) => person.username).join(', ');
+    // A username typed by hand is kept, unless it was cleared again.
+    label.typed = Boolean(label.typed && label.username.trim() && userKey(label.username) !== userKey(found));
+    label.differs = label.typed ? found : '';
+    if (!label.typed) label.username = found;
+  }
+}
+
+let shipRefreshTurn = 0;
+/**
+ * Reads the usernames and notes in the sheet again for the labels already here, so the PDFs do not have to be dropped again.
+ * Typed usernames and the ticks stay. auto = after a To Ship check, without a message when nothing changed.
+ */
+async function refreshShipUsers(auto = false) {
+  if (!ship.labels.length || !window.PDFLib || (auto && !$('shipPrintModal').hidden)) return;
+  const turn = ++shipRefreshTurn;
+  const labels = ship.labels, before = new Map(labels.map((label) => [label, label.username]));
+  $('shipRefresh').disabled = true;
+  if (!auto) shipStatus('Reading the usernames in your sheet again…');
+  try {
+    const orders = await loadOrders();
+    // The notes are a bonus: when they cannot be read, the ones already here stay.
+    const notes = await loadNotes().catch(() => null);
+    if (turn !== shipRefreshTurn || ship.labels !== labels || (auto && !$('shipPrintModal').hidden)) return;
+    ship.orders = { ...ship.orders, ...orders }; // a tab that could not be read this time does not empty a label
+    ship.notes = notes ?? ship.notes;
+    applyOrders();
+    const list = $('shipList'), top = list.scrollTop;
+    const at = [...list.children].findIndex((row) => row.contains(document.activeElement) && document.activeElement.type !== 'checkbox');
+    const caret = at >= 0 ? document.activeElement.selectionStart : 0;
+    renderShipping();
+    list.scrollTop = top;
+    if (at >= 0) { const input = list.children[at].querySelector('input:not(.shipTick)'); input.focus({ preventScroll: true }); input.setSelectionRange(caret, caret); }
+    $('shipPrint').disabled = true; // until the labels are made again with the new names
+    try { await rebuildShipping(); } finally { renderShipCount(); }
+    const filled = labels.filter((label) => label.username.trim() && label.username !== before.get(label)).length;
+    const blank = labels.filter((label) => !label.username.trim()).length;
+    if (shipOldServer()) shipStatus(SHIP_RESTART, 'amberText');
+    else if (!auto || filled) shipStatus(`${filled ? `${plural(filled, 'username')} filled in from your sheet.` : 'No new username in your sheet.'} ${blank ? `${plural(blank, 'label')} still without a username.` : 'Every label has a username.'}`, blank ? 'amberText' : 'okText');
+  } catch (err) {
+    if (!auto && turn === shipRefreshTurn) shipStatus(`Not refreshed: ${err.message} The labels are not changed.`, 'amberText');
+  } finally {
+    if (turn === shipRefreshTurn) $('shipRefresh').disabled = false;
   }
 }
 
@@ -205,7 +324,7 @@ async function addShippingFiles(files) {
         toast('Checkout account notes not added', err.message, 'info', 8000);
       }
       applyOrders();
-      shipStatus('');
+      shipStatus(shipOldServer() ? SHIP_RESTART : '', 'amberText');
     } catch (err) {
       applyOrders();
       shipStatus(`${err.message} You can type the usernames below.`, 'amberText');
@@ -279,6 +398,7 @@ async function rebuildShipping() {
   const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
   const output = await PDFDocument.create();
   const font = await output.embedFont(StandardFonts.HelveticaBold);
+  const plain = await output.embedFont(StandardFonts.Helvetica);
   const loaded = new Map();
   for (const label of ship.labels) {
     if (!loaded.has(label.source)) loaded.set(label.source, await PDFDocument.load(ship.sources[label.source]));
@@ -346,6 +466,16 @@ async function rebuildShipping() {
           });
           checkOverlap(label.anchor.x, label.anchor.x + picture.widthPt, drop, picture.size);
         }
+      }
+      // The items code, small and plain, where the usernames and notes leave room.
+      if (label.code) {
+        const lines = signatureLines(label, handles), size = 6;
+        const width = font.widthOfTextAtSize(`@${handles[0]}`, fitStampSize(font, `@${handles[0]}`, 108));
+        const below = SHIP_CODE === 'B' && lines.length < 3;
+        const x = below ? label.anchor.x : SHIP_CODE === 'A' && width < 88 ? label.anchor.x + width + 5 : label.anchor.x + 112 - plain.widthOfTextAtSize(label.code, size);
+        const drop = below ? 12 + lines.length * 12 : SHIP_CODE === 'A' && width < 88 ? 13 : 37;
+        page.drawText(label.code, { x, y: baseline - drop, size, font: plain, color: rgb(0, 0, 0) });
+        checkOverlap(x, x + plain.widthOfTextAtSize(label.code, size), drop, size);
       }
     }
   }
@@ -456,6 +586,8 @@ function renderShipping() {
       el('div', { class: 'mono tiny', text: label.orderId || 'No Order ID' }),
       el('div', { class: 'dim tiny', text: label.fileName }),
       label.note ? el('div', { class: 'tiny cyanText', text: label.note }) : null,
+      label.fromCheck ? el('div', { class: 'tiny cyanText', text: 'Username from the To Ship check. The Order ID is not in your sheet yet.' }) : null,
+      label.differs ? el('div', { class: 'tiny pinkText', text: `Your sheet says ${label.differs}. The name you typed is kept.` }) : null,
       note),
     input);
     return row;
@@ -765,6 +897,7 @@ async function loadShipPrinters() {
 loadShipPrinters();
 
 $('shipPrint').addEventListener('click', printShipping);
+$('shipRefresh').addEventListener('click', () => refreshShipUsers());
 $('shipAll').addEventListener('click', () => { for (const label of ship.labels) label.print = true; renderShipping(); });
 $('shipNone').addEventListener('click', () => { for (const label of ship.labels) label.print = false; renderShipping(); });
 $('shipSave').addEventListener('click', () => {
